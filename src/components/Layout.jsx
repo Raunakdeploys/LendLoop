@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, PlusCircle, User, Monitor, Shield, ScanLine, ShoppingBag } from 'lucide-react';
+import { Home, User, Radio, Shield, ScanLine } from 'lucide-react';
 import { LoopLogo } from './Logo.jsx';
 import { QrScannerModal } from './QrScannerModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -12,107 +12,102 @@ export function Layout({ children, wide = false }) {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const navItems = [
-    { to: '/', label: 'Borrow', match: (p) => p === '/' || p.startsWith('/item/') },
-    { to: '/register', label: 'List Gear', match: (p) => p === '/register' },
-    { to: '/me', label: 'My Loans', match: (p) => p === '/me' },
-    { to: '/wall', label: 'Live Wall', match: (p) => p === '/wall' },
+    { to: '/', label: 'Browse', match: (p) => p === '/' || p.startsWith('/item/') },
+    { to: '/wall', label: 'Live Status', match: (p) => p === '/wall' },
+    { to: '/me', label: 'My Items', match: (p) => p === '/me' || p === '/register' },
     { to: '/admin', label: 'Admin', match: (p) => p.startsWith('/admin') },
   ];
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#FAFAFA] text-[#171717]">
-      {/* Minimal full-width white top bar (~58px) */}
-      <header className="no-print sticky top-0 z-30 w-full bg-white border-b border-[#E5E5E5]">
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-[58px] grid grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <Link
-            to="/"
-            className="justify-self-start flex items-center gap-2 text-[15px] font-semibold tracking-tight text-[#171717] whitespace-nowrap shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171717]"
-          >
-            <LoopLogo size={20} />
-            <span>LENDLOOP</span>
-          </Link>
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+      {/* Clean top bar with prominent primary action */}
+      <header className="no-print sticky top-0 z-30 w-full bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0]">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-6 lg:gap-8 min-w-0">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 text-[16px] font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2563EB]"
+            >
+              <LoopLogo size={28} />
+              <span>LENDLOOP</span>
+            </Link>
 
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center justify-center gap-7 text-[14px]">
-            {navItems.map((item) => {
-              const active = item.match(location.pathname);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={`whitespace-nowrap shrink-0 py-1 rounded transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171717] ${
-                    active
-                      ? 'text-[#171717] font-medium'
-                      : 'text-[#737373] font-normal hover:text-[#171717]'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1.5 text-[14px]">
+              {navItems.map((item) => {
+                const active = item.match(location.pathname);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={`px-3.5 py-2 rounded-lg whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+                      active
+                        ? 'bg-[#EFF6FF] text-[#1D4ED8] font-semibold'
+                        : 'text-[#475569] font-medium hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
 
-          <div className="justify-self-end flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            {user && (
+              <Link
+                to="/me"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors whitespace-nowrap"
+              >
+                <User size={15} />
+                <span>{user.firstName}</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              aria-label="Scan QR code"
-              title="Scan QR"
-              className="w-10 h-10 inline-flex items-center justify-center rounded-full text-[#171717] hover:bg-[#F5F5F5] transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717]"
+              className="min-h-[40px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-sm shadow-blue-600/20 inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
             >
-              <ScanLine size={19} strokeWidth={1.6} />
+              <ScanLine size={16} strokeWidth={2.2} />
+              <span>Scan QR</span>
             </button>
-            <Link
-              to="/me"
-              aria-label={user ? `${user.firstName}'s loans` : 'My loans'}
-              title={user ? `${user.firstName} · My Loans` : 'My Loans'}
-              className="min-w-[40px] h-10 px-2 inline-flex items-center justify-center gap-1.5 rounded-full text-[#171717] hover:bg-[#F5F5F5] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717]"
-            >
-              <ShoppingBag size={19} strokeWidth={1.6} />
-              {user && (
-                <span className="hidden sm:inline text-[13px] font-medium text-[#171717]">
-                  {user.firstName}
-                </span>
-              )}
-            </Link>
           </div>
         </div>
       </header>
 
-      <main className={`flex-1 w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 pb-24 md:pb-16 ${wide ? 'max-w-[1600px] pt-10 sm:pt-[60px]' : 'max-w-5xl pt-8 sm:pt-12'}`}>
+      <main className={`flex-1 w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 pb-24 md:pb-16 ${wide ? 'max-w-7xl pt-6 sm:pt-8' : 'max-w-4xl pt-6 sm:pt-10'}`}>
         {children}
       </main>
 
-      <footer className="no-print hidden md:block border-t border-[#E5E5E5] bg-[#FAFAFA]">
-        <div className="max-w-[1600px] mx-auto px-8 py-6 flex items-center justify-between text-[12px] text-[#737373]">
-          <span>LENDLOOP · Borrow it. Use it. Bring it back.</span>
+      <footer className="no-print hidden md:block border-t border-[#E2E8F0] bg-white">
+        <div className="max-w-7xl mx-auto px-8 py-5 flex items-center justify-between text-[13px] text-[#64748B]">
+          <span>LENDLOOP · Simple, photo-verified gear sharing</span>
           <div className="flex items-center gap-6">
-            <Link to="/wall" className="hover:text-[#171717] transition-colors">Projector Wall</Link>
-            <Link to="/admin/stickers" className="hover:text-[#171717] transition-colors">QR Stickers</Link>
-            <Link to="/admin/review" className="hover:text-[#171717] transition-colors">Review Queue</Link>
+            <Link to="/register" className="hover:text-[#2563EB] font-medium transition-colors">List your gear</Link>
+            <Link to="/wall" className="hover:text-[#2563EB] font-medium transition-colors">Live Status</Link>
+            <Link to="/admin/stickers" className="hover:text-[#2563EB] font-medium transition-colors">Print QR Labels</Link>
           </div>
         </div>
       </footer>
 
-      {/* Mobile thumb-zone bottom tab bar */}
+      {/* Clean 4-tab mobile bottom bar */}
       <nav
         aria-label="Mobile navigation"
-        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-[#E5E5E5] grid grid-cols-5 h-[58px]"
+        className="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-[#E2E8F0] grid grid-cols-4 h-[62px]"
       >
         {[
-          { to: '/', label: 'Borrow', Icon: Home, active: location.pathname === '/' || location.pathname.startsWith('/item/') },
-          { to: '/register', label: 'List', Icon: PlusCircle, active: location.pathname === '/register' },
-          { to: '/me', label: 'Loans', Icon: User, active: location.pathname === '/me' },
-          { to: '/wall', label: 'Wall', Icon: Monitor, active: location.pathname === '/wall' },
+          { to: '/', label: 'Browse', Icon: Home, active: location.pathname === '/' || location.pathname.startsWith('/item/') },
+          { to: '/wall', label: 'Live', Icon: Radio, active: location.pathname === '/wall' },
+          { to: '/me', label: 'My Items', Icon: User, active: location.pathname === '/me' || location.pathname === '/register' },
           { to: '/admin', label: 'Admin', Icon: Shield, active: location.pathname.startsWith('/admin') },
         ].map(({ to, label, Icon, active }) => (
           <Link
             key={to}
             to={to}
             className={`flex flex-col items-center justify-center min-h-[48px] text-[11px] transition-colors ${
-              active ? 'text-[#171717] font-medium' : 'text-[#737373] font-normal'
+              active ? 'text-[#2563EB] font-semibold' : 'text-[#64748B] font-medium'
             }`}
           >
-            <Icon size={18} strokeWidth={active ? 2 : 1.5} />
+            <Icon size={19} strokeWidth={active ? 2.2 : 1.7} />
             <span className="mt-0.5 whitespace-nowrap">{label}</span>
           </Link>
         ))}

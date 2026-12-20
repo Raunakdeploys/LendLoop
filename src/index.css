@@ -5,20 +5,20 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-navy: #171717;
-  --color-navy-soft: #262626;
-  --color-lime-brand: #171717;
-  --color-lime-deep: #000000;
-  --color-canvas: #FAFAFA;
-  --color-slate-muted: #737373;
-  --color-border-hair: #E5E5E5;
+  --color-navy: #0F172A;
+  --color-navy-soft: #1E293B;
+  --color-brand: #2563EB;
+  --color-brand-hover: #1D4ED8;
+  --color-canvas: #F8FAFC;
+  --color-slate-muted: #64748B;
+  --color-border-hair: #E2E8F0;
 }
 
 @layer base {
   html, body {
     font-family: var(--font-sans);
-    background-color: #FAFAFA;
-    color: #171717;
+    background-color: #F8FAFC;
+    color: #0F172A;
     scroll-behavior: smooth;
     overflow-x: hidden;
     max-width: 100%;
@@ -29,7 +29,7 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: #171717;
+    outline-color: #2563EB;
   }
 }
 

@@ -97,13 +97,13 @@ function IdentifyForm({ onSuccess }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <h3 className="text-base font-semibold text-[#171717]">Identify yourself</h3>
-        <p className="text-xs text-[#737373] mt-0.5">
+        <h3 className="text-base font-semibold text-[#0F172A]">Identify yourself</h3>
+        <p className="text-xs text-[#64748B] mt-0.5">
           First use registers your student ID and 4-digit PIN. Returning users just enter ID and PIN.
         </p>
       </div>
       <div>
-        <label className="block text-xs font-medium text-[#171717] mb-1">Student ID</label>
+        <label className="block text-xs font-medium text-[#0F172A] mb-1">Student ID</label>
         <input
           type="text"
           required
@@ -111,24 +111,24 @@ function IdentifyForm({ onSuccess }) {
           placeholder="e.g. TIU24018"
           value={studentId}
           onChange={(e) => setStudentId(e.target.value)}
-          className="w-full min-h-[48px] px-3.5 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#171717]"
+          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
         />
       </div>
       {needsName && (
         <div>
-          <label className="block text-xs font-medium text-[#171717] mb-1">Your full name</label>
+          <label className="block text-xs font-medium text-[#0F172A] mb-1">Your full name</label>
           <input
             type="text"
             required
             placeholder="e.g. Priya Sharma"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full min-h-[48px] px-3.5 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm focus:outline-none focus:ring-2 focus:ring-[#171717]"
+            className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
           />
         </div>
       )}
       <div>
-        <label className="block text-xs font-medium text-[#171717] mb-1">4-digit PIN</label>
+        <label className="block text-xs font-medium text-[#0F172A] mb-1">4-digit PIN</label>
         <input
           type="password"
           required
@@ -138,27 +138,27 @@ function IdentifyForm({ onSuccess }) {
           placeholder="••••"
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-          className="w-full min-h-[48px] px-3.5 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-base font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-[#171717]"
+          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-base font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
         />
       </div>
       {!needsName && (
         <button
           type="button"
           onClick={() => setNeedsName(true)}
-          className="text-xs font-medium text-[#737373] underline underline-offset-4 hover:text-[#171717] cursor-pointer"
+          className="text-xs font-medium text-[#64748B] underline underline-offset-4 hover:text-[#0F172A] cursor-pointer"
         >
           First time? Add your name now
         </button>
       )}
       {error && (
-        <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
           {error}
         </div>
       )}
       <button
         type="submit"
         disabled={busy}
-        className="w-full min-h-[48px] rounded-[8px] bg-[#171717] text-white font-semibold text-sm flex items-center justify-center gap-2 hover:bg-[#262626] disabled:opacity-60 transition-colors cursor-pointer"
+        className="w-full min-h-[48px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
       >
         {busy && <Loader2 size={16} className="animate-spin" />}
         <span>{needsName ? 'Create profile & continue' : 'Continue'}</span>
@@ -426,25 +426,25 @@ export function ItemPage() {
       <div className="max-w-2xl mx-auto">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#737373] hover:text-[#171717] mb-5"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#64748B] hover:text-[#0F172A] mb-5"
         >
           <ArrowLeft size={16} />
-          <span>All items</span>
+          <span>Browse gear</span>
         </Link>
 
         {loading && !item ? (
-          <div className="bg-white border border-[#E5E5E5] rounded-[8px] p-8 animate-pulse space-y-4">
-            <div className="h-4 w-24 bg-[#EFEFED] rounded" />
-            <div className="h-8 w-2/3 bg-[#EFEFED] rounded" />
-            <div className="h-24 w-full bg-[#F2F2F0] rounded-[8px]" />
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-8 animate-pulse space-y-4">
+            <div className="h-4 w-24 bg-slate-100 rounded" />
+            <div className="h-8 w-2/3 bg-slate-100 rounded" />
+            <div className="h-24 w-full bg-slate-100 rounded-xl" />
           </div>
         ) : loadError ? (
-          <div className="bg-white border border-[#E5E5E5] rounded-[8px] p-8 text-center">
-            <p className="text-lg font-semibold text-[#171717]">Item not found</p>
-            <p className="text-sm text-[#737373] mt-1 mb-5">{loadError}</p>
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-8 text-center">
+            <p className="text-lg font-semibold text-[#0F172A]">Item not found</p>
+            <p className="text-sm text-[#64748B] mt-1 mb-5">{loadError}</p>
             <Link
               to="/"
-              className="inline-flex items-center justify-center min-h-[48px] px-6 rounded-[8px] bg-[#171717] text-white text-sm font-semibold"
+              className="inline-flex items-center justify-center min-h-[48px] px-6 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-sm font-semibold"
             >
               Enter another code
             </Link>
@@ -452,26 +452,26 @@ export function ItemPage() {
         ) : item ? (
           <div className="space-y-5 animate-rise-in">
             {/* Item header card */}
-            <div className="bg-white border border-[#E5E5E5] rounded-[8px] p-5 sm:p-6 space-y-4">
+            <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#737373] mb-1.5">
-                    <span className="font-mono font-semibold text-[#171717] tabular-nums">{item.id}</span>
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#64748B] mb-1.5">
+                    <span className="font-mono font-semibold text-[#0F172A] tabular-nums">{item.id}</span>
                     <span aria-hidden="true">·</span>
                     <span>{item.category}</span>
                     <span aria-hidden="true">·</span>
                     <span>{item.location}</span>
                     <span aria-hidden="true">·</span>
-                    <span className={`font-semibold ${item.pricingMode === 'PAID' ? 'text-[#171717]' : 'text-emerald-800'}`}>
+                    <span className={`font-semibold ${item.pricingMode === 'PAID' ? 'text-[#0F172A]' : 'text-emerald-800'}`}>
                       {formatPriceLabel(item)}
                     </span>
                   </div>
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#171717]">
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
                     {item.name}
                   </h1>
                   {item.ownerFirstName && (
-                    <p className="text-xs text-[#737373] mt-1">
-                      Listed by <strong className="text-[#171717]">{item.ownerFirstName}</strong>
+                    <p className="text-xs text-[#64748B] mt-1">
+                      Listed by <strong className="text-[#0F172A]">{item.ownerFirstName}</strong>
                       {item.isOwner ? ' (your device)' : ''}
                     </p>
                   )}
@@ -487,7 +487,7 @@ export function ItemPage() {
                         ? 'text-emerald-800'
                         : item.status === 'MAINTENANCE'
                         ? 'text-amber-800'
-                        : 'text-[#171717]'
+                        : 'text-[#0F172A]'
                     }`}
                   >
                     {activeHold
@@ -497,7 +497,7 @@ export function ItemPage() {
                   <button
                     type="button"
                     onClick={() => setShowQr((v) => !v)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#525252] hover:text-[#171717] underline underline-offset-4 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#475569] hover:text-[#0F172A] underline underline-offset-4 cursor-pointer"
                   >
                     <QrCode size={14} />
                     <span>{showQr ? 'Hide QR' : 'Show QR'}</span>
@@ -506,15 +506,15 @@ export function ItemPage() {
               </div>
 
               {item.ownerContact && (
-                <div className="pt-3 border-t border-[#F0F0F0] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#525252]">
+                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#475569]">
                   {item.ownerContact.email && (
-                    <a href={`mailto:${item.ownerContact.email}`} className="inline-flex items-center gap-1.5 hover:text-[#171717]">
+                    <a href={`mailto:${item.ownerContact.email}`} className="inline-flex items-center gap-1.5 hover:text-[#0F172A]">
                       <Mail size={13} />
                       <span>{item.ownerContact.email}</span>
                     </a>
                   )}
                   {item.ownerContact.phone && (
-                    <a href={`tel:${item.ownerContact.phone}`} className="inline-flex items-center gap-1.5 font-mono hover:text-[#171717]">
+                    <a href={`tel:${item.ownerContact.phone}`} className="inline-flex items-center gap-1.5 font-mono hover:text-[#0F172A]">
                       <Phone size={13} />
                       <span>{item.ownerContact.phone}</span>
                     </a>
@@ -523,14 +523,14 @@ export function ItemPage() {
               )}
 
               {!item.ownerContact && item.hasOwnerContact && (
-                <p className="pt-3 border-t border-[#F0F0F0] text-xs text-[#737373]">
+                <p className="pt-3 border-t border-slate-100 text-xs text-[#64748B]">
                   Sign in below to view owner email and contact number for pickup.
                 </p>
               )}
 
               {showQr && (
-                <div className="pt-4 border-t border-[#F0F0F0] flex flex-col sm:flex-row items-center gap-4">
-                  <div className="p-2 rounded-[8px] border border-[#E5E5E5] bg-white shrink-0">
+                <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center gap-4">
+                  <div className="p-2 rounded-xl border border-[#E2E8F0] bg-white shrink-0">
                     <img
                       src={`/api/items/${item.id}/qr`}
                       alt={`QR code for ${item.name}`}
@@ -538,18 +538,18 @@ export function ItemPage() {
                     />
                   </div>
                   <div className="text-center sm:text-left space-y-2.5 min-w-0 flex-1">
-                    <p className="text-xs text-[#737373]">
-                      Live QR redirecting straight to this listing (<strong className="font-mono text-[#171717]">{item.id}</strong>). Stick it on the device so anyone can scan to borrow or return.
+                    <p className="text-xs text-[#64748B]">
+                      Live QR redirecting straight to this listing (<strong className="font-mono text-[#0F172A]">{item.id}</strong>). Stick it on the device so anyone can scan to borrow or return.
                     </p>
-                    <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-2 text-left">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-left">
                       <a
                         href={liveProductUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[11px] font-mono text-[#171717] underline underline-offset-2 truncate inline-flex items-center gap-1 min-w-0"
+                        className="text-[11px] font-mono text-[#0F172A] underline underline-offset-2 truncate inline-flex items-center gap-1 min-w-0"
                       >
                         <span className="truncate">{liveProductUrl}</span>
-                        <ExternalLink size={11} className="shrink-0 text-[#737373]" />
+                        <ExternalLink size={11} className="shrink-0 text-[#64748B]" />
                       </a>
                       <button
                         type="button"
@@ -559,7 +559,7 @@ export function ItemPage() {
                             setTimeout(() => setCopiedUrl(false), 1800);
                           }).catch(() => {});
                         }}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#171717] shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F172A] shrink-0 cursor-pointer"
                       >
                         {copiedUrl ? <Check size={12} /> : <Copy size={12} />}
                         <span>{copiedUrl ? 'Copied' : 'Copy'}</span>
@@ -568,7 +568,7 @@ export function ItemPage() {
                     <div className="flex flex-wrap justify-center sm:justify-start gap-2">
                       <a
                         href={`/api/items/${item.id}/qr?download=1`}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[8px] bg-[#171717] text-white text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold"
                       >
                         <Download size={14} />
                         <span>Download QR</span>
@@ -581,7 +581,7 @@ export function ItemPage() {
 
             {/* Post-return confirmation with animated Loop Score */}
             {returnDone && (
-              <div className="bg-[#171717] text-[#FAFAFA] rounded-[8px] p-6 sm:p-7 space-y-5">
+              <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-xl p-6 sm:p-7 space-y-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 text-white text-sm font-semibold mb-1">
@@ -593,7 +593,7 @@ export function ItemPage() {
                         ? 'Held for desk review'
                         : 'Item is available again'}
                     </h2>
-                    <p className="text-sm text-[#D4D4D4] mt-1">
+                    <p className="text-sm text-slate-300 mt-1">
                       {returnDone.record.wasLate
                         ? 'Returned past the deadline.'
                         : 'Returned on time.'}{' '}
@@ -601,7 +601,7 @@ export function ItemPage() {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-xs text-[#A3A3A3]">Loop Score</p>
+                    <p className="text-xs text-slate-400">Loop Score</p>
                     <p className="text-4xl font-bold text-white leading-none mt-1">
                       <AnimatedScore target={returnDone.loopScore?.score} />
                     </p>
@@ -620,12 +620,12 @@ export function ItemPage() {
                 )}
 
                 {returnDone.record.aiVerdict?.vision && (
-                  <div className="rounded-[8px] bg-white/5 border border-white/10 p-4 text-sm">
-                    <p className="text-xs text-[#A3A3A3] mb-1">Vision photo check</p>
+                  <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-sm">
+                    <p className="text-xs text-slate-400 mb-1">Vision photo check</p>
                     <p className="text-[#FAFAFA]">
                       {returnDone.record.aiVerdict.vision.observation}
                     </p>
-                    <p className="text-xs text-[#A3A3A3] mt-1 font-mono tabular-nums">
+                    <p className="text-xs text-slate-400 mt-1 font-mono tabular-nums">
                       Confidence: {Math.round(returnDone.record.aiVerdict.vision.confidence * 100)}%
                       {!returnDone.record.aiVerdict.vision.item_matches ? ' · Photo may not match item' : ''}
                     </p>
@@ -633,7 +633,7 @@ export function ItemPage() {
                 )}
 
                 {returnDone.record.aiStatus === 'FAILED' && (
-                  <p className="text-xs text-[#A3A3A3]">
+                  <p className="text-xs text-slate-400">
                     Automated photo check was unavailable; return was saved and logged normally.
                   </p>
                 )}
@@ -642,7 +642,7 @@ export function ItemPage() {
                   <div className="flex items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2">
                     <p
                       title={returnDone.record.cfRay ? `${returnDone.record.receiptHash} (cf-ray: ${returnDone.record.cfRay})` : returnDone.record.receiptHash}
-                      className="text-[11px] font-mono text-[#D4D4D4] truncate"
+                      className="text-[11px] font-mono text-slate-300 truncate"
                     >
                       SHA-256: {returnDone.record.receiptHash.slice(0, 14)}…{returnDone.record.receiptHash.slice(-8)}
                       {returnDone.record.edgeColo ? ` · Edge ${returnDone.record.edgeColo}` : ''}
@@ -666,15 +666,15 @@ export function ItemPage() {
                 <div className="flex flex-wrap gap-3 pt-1">
                   <Link
                     to="/me"
-                    className="min-h-[44px] px-5 rounded-[8px] bg-white text-[#171717] text-sm font-semibold inline-flex items-center justify-center"
+                    className="min-h-[44px] px-5 rounded-xl bg-white text-[#0F172A] text-sm font-semibold inline-flex items-center justify-center"
                   >
                     View my loans
                   </Link>
                   <Link
                     to="/"
-                    className="min-h-[44px] px-5 rounded-[8px] bg-white/10 text-white text-sm font-semibold inline-flex items-center justify-center"
+                    className="min-h-[44px] px-5 rounded-xl bg-white/10 text-white text-sm font-semibold inline-flex items-center justify-center"
                   >
-                    Back to table
+                    Browse gear
                   </Link>
                 </div>
               </div>
@@ -682,12 +682,12 @@ export function ItemPage() {
 
             {/* Post-borrow confirmation */}
             {borrowDone && (
-              <div className="bg-[#171717] text-[#FAFAFA] rounded-[8px] p-6 space-y-3">
+              <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-xl p-6 space-y-3">
                 <div className="flex items-center gap-2 text-white text-sm font-semibold">
                   <CheckCircle2 size={18} />
                   <span>Checked out to you</span>
                 </div>
-                <p className="text-sm text-[#D4D4D4]">
+                <p className="text-sm text-slate-300">
                   Return {borrowDone.itemName} by{' '}
                   <span className="font-mono text-white font-semibold tabular-nums">
                     {formatDateTime(borrowDone.expectedReturnAt)}
@@ -698,15 +698,15 @@ export function ItemPage() {
                 <div className="pt-1 flex gap-3">
                   <Link
                     to="/me"
-                    className="min-h-[44px] px-5 rounded-[8px] bg-white text-[#171717] text-sm font-semibold inline-flex items-center justify-center"
+                    className="min-h-[44px] px-5 rounded-xl bg-white text-[#0F172A] text-sm font-semibold inline-flex items-center justify-center"
                   >
                     My active loans
                   </Link>
                   <Link
                     to="/wall"
-                    className="min-h-[44px] px-5 rounded-[8px] bg-white/10 text-white text-sm font-semibold inline-flex items-center justify-center"
+                    className="min-h-[44px] px-5 rounded-xl bg-white/10 text-white text-sm font-semibold inline-flex items-center justify-center"
                   >
-                    See live wall
+                    Live status
                   </Link>
                 </div>
               </div>
@@ -714,7 +714,7 @@ export function ItemPage() {
 
             {/* Conflict banner on 409 */}
             {conflictInfo && (
-              <div className="bg-amber-50 border border-amber-300 rounded-[8px] p-4 flex items-start gap-3">
+              <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex items-start gap-3">
                 <AlertTriangle size={20} className="text-amber-700 shrink-0 mt-0.5" />
                 <div className="text-sm text-amber-950">
                   <p className="font-semibold">Atomic lock prevented double-borrow</p>
@@ -729,18 +729,18 @@ export function ItemPage() {
 
             {/* Main action card based on status */}
             {item.status === 'AVAILABLE' && !returnDone && (
-              <div className="bg-white border border-[#E5E5E5] rounded-[8px] p-5 sm:p-6">
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6">
                 {activeHold && !activeHold.isMine ? (
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <Lock size={20} className="text-amber-800 shrink-0 mt-0.5" />
                         <div>
-                          <h2 className="text-base font-semibold text-[#171717]">
+                          <h2 className="text-base font-semibold text-[#0F172A]">
                             Temporarily locked for checkout
                           </h2>
-                          <p className="text-sm text-[#525252] mt-0.5">
-                            Held by <strong className="text-[#171717]">{activeHold.holderFirstName}</strong> while they complete checkout.
+                          <p className="text-sm text-[#475569] mt-0.5">
+                            Held by <strong className="text-[#0F172A]">{activeHold.holderFirstName}</strong> while they complete checkout.
                           </p>
                         </div>
                       </div>
@@ -748,13 +748,13 @@ export function ItemPage() {
                         {formatHoldCountdown(activeHold.holdExpiresAt, now)}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-[#EFEFED] overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div
                         className="h-full bg-amber-600 transition-[width] duration-1000 ease-linear"
                         style={{ width: `${holdPct}%` }}
                       />
                     </div>
-                    <p className="text-xs text-[#737373]">
+                    <p className="text-xs text-[#64748B]">
                       Just like a seat booking hold — this item unlocks automatically if checkout is not completed in time. This page updates live.
                     </p>
                   </div>
@@ -762,18 +762,18 @@ export function ItemPage() {
                   <IdentifyForm onSuccess={() => loadItem()} />
                 ) : !activeHold ? (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between text-xs text-[#737373] pb-3 border-b border-[#F0F0F0]">
-                      <span>Signed in as <strong className="text-[#171717]">{user.name}</strong></span>
+                    <div className="flex items-center justify-between text-xs text-[#64748B] pb-3 border-b border-slate-100">
+                      <span>Signed in as <strong className="text-[#0F172A]">{user.name}</strong></span>
                       <span className="font-mono">{user.studentId}</span>
                     </div>
                     <div>
-                      <h2 className="text-base font-semibold text-[#171717]">Ready to borrow?</h2>
-                      <p className="text-sm text-[#525252] mt-1">
+                      <h2 className="text-base font-semibold text-[#0F172A]">Ready to borrow?</h2>
+                      <p className="text-sm text-[#475569] mt-1">
                         Hold this item exclusively for 2 minutes while you choose a return time and take your condition photo. Nobody else can grab it during your hold.
                       </p>
                     </div>
                     {actionError && (
-                      <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+                      <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
                         {actionError}
                       </div>
                     )}
@@ -781,7 +781,7 @@ export function ItemPage() {
                       type="button"
                       onClick={handleAcquireHold}
                       disabled={holdBusy}
-                      className="w-full min-h-[52px] rounded-[8px] bg-[#171717] text-white font-semibold text-base flex items-center justify-center gap-2 hover:bg-[#262626] disabled:opacity-60 transition-colors cursor-pointer"
+                      className="w-full min-h-[52px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
                     >
                       {holdBusy ? <Loader2 size={18} className="animate-spin" /> : <Lock size={18} />}
                       <span>{holdBusy ? 'Locking item…' : 'Hold & start borrowing'}</span>
@@ -789,7 +789,7 @@ export function ItemPage() {
                   </div>
                 ) : (
                   <form onSubmit={handleBorrow} className="space-y-5">
-                    <div className="rounded-[8px] bg-amber-50 border border-amber-200 p-3.5 space-y-2.5">
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2 text-amber-950 text-xs sm:text-sm font-semibold min-w-0">
                           <Lock size={15} className="text-amber-800 shrink-0" />
@@ -818,13 +818,13 @@ export function ItemPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-[#737373] pb-3 border-b border-[#F0F0F0]">
-                      <span>Borrowing as <strong className="text-[#171717]">{user.name}</strong></span>
+                    <div className="flex items-center justify-between text-xs text-[#64748B] pb-3 border-b border-slate-100">
+                      <span>Borrowing as <strong className="text-[#0F172A]">{user.name}</strong></span>
                       <span className="font-mono">{user.studentId}</span>
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-[#171717] mb-2.5">When will you return it?</p>
+                      <p className="text-sm font-semibold text-[#0F172A] mb-2.5">When will you return it?</p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {[
                           { id: '30s', label: '30s demo' },
@@ -836,10 +836,10 @@ export function ItemPage() {
                             key={opt.id}
                             type="button"
                             onClick={() => setDurationChoice(opt.id)}
-                            className={`min-h-[48px] px-3 rounded-[8px] text-sm font-semibold border transition-colors cursor-pointer ${
+                            className={`min-h-[48px] px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                               durationChoice === opt.id
-                                ? 'bg-[#171717] text-white border-[#171717]'
-                                : 'bg-[#FAFAFA] text-[#171717] border-[#E5E5E5] hover:border-[#171717]'
+                                ? 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 border-[#2563EB]'
+                                : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#2563EB]'
                             }`}
                           >
                             {opt.label}
@@ -847,15 +847,15 @@ export function ItemPage() {
                         ))}
                       </div>
                       {durationChoice === '30s' && (
-                        <p className="mt-1.5 text-xs text-[#737373]">
-                          Triggers the live overdue alarm on /wall automatically in 30 seconds.
+                        <p className="mt-1.5 text-xs text-[#64748B]">
+                          Triggers the live overdue alert on Live Status automatically in 30 seconds.
                         </p>
                       )}
                       <button
                         type="button"
                         onClick={() => setDurationChoice('custom')}
                         className={`mt-2 text-xs font-medium underline underline-offset-4 cursor-pointer ${
-                          durationChoice === 'custom' ? 'text-[#171717]' : 'text-[#737373]'
+                          durationChoice === 'custom' ? 'text-[#0F172A]' : 'text-[#64748B]'
                         }`}
                       >
                         Pick a custom time (up to 48h)
@@ -865,15 +865,15 @@ export function ItemPage() {
                           type="datetime-local"
                           value={customDue}
                           onChange={(e) => setCustomDue(e.target.value)}
-                          className="mt-2 w-full min-h-[48px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm font-mono"
+                          className="mt-2 w-full min-h-[48px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono"
                         />
                       )}
                       {item.pricingMode === 'PAID' && (
-                        <div className="mt-3 rounded-[8px] bg-[#FAFAFA] border border-[#E5E5E5] p-3 text-xs text-[#525252] flex items-center justify-between gap-2">
+                        <div className="mt-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-xs text-[#475569] flex items-center justify-between gap-2">
                           <span>
-                            Rate: <strong className="text-[#171717]">{formatPriceLabel(item)}</strong> · Pay owner directly (cash/UPI).
+                            Rate: <strong className="text-[#0F172A]">{formatPriceLabel(item)}</strong> · Pay owner directly (cash/UPI).
                           </span>
-                          <span className="font-mono font-bold text-[#171717] shrink-0">
+                          <span className="font-mono font-bold text-[#0F172A] shrink-0">
                             Est. ₹{estimateBorrowFee(item, Math.max(60 * 1000, computeDueEpoch() - Date.now()))}
                           </span>
                         </div>
@@ -881,7 +881,7 @@ export function ItemPage() {
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-[#171717] mb-2">
+                      <p className="text-sm font-semibold text-[#0F172A] mb-2">
                         Condition photo {requirePhotos ? '(required)' : '(optional)'}
                       </p>
                       <input
@@ -897,16 +897,16 @@ export function ItemPage() {
                           <img
                             src={photo.previewUrl}
                             alt="Borrow photo preview"
-                            className="w-full max-h-64 object-cover rounded-[8px] border border-[#E5E5E5]"
+                            className="w-full max-h-64 object-cover rounded-xl border border-[#E2E8F0]"
                           />
-                          <div className="flex items-center justify-between text-xs text-[#737373]">
+                          <div className="flex items-center justify-between text-xs text-[#64748B]">
                             <span className="font-mono tabular-nums">
                               Compressed: {Math.round(photo.sizeBytes / 1024)} KB
                             </span>
                             <button
                               type="button"
                               onClick={() => fileInputRef.current?.click()}
-                              className="text-[#171717] font-semibold underline underline-offset-4 cursor-pointer"
+                              className="text-[#0F172A] font-semibold underline underline-offset-4 cursor-pointer"
                             >
                               Retake photo
                             </button>
@@ -917,15 +917,15 @@ export function ItemPage() {
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           disabled={compressing}
-                          className="w-full min-h-[112px] rounded-[8px] border-2 border-dashed border-[#E5E5E5] bg-[#FAFAFA] hover:border-[#171717] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#171717] transition-colors cursor-pointer"
+                          className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#2563EB] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
                         >
                           {compressing ? (
-                            <Loader2 size={22} className="animate-spin text-[#737373]" />
+                            <Loader2 size={22} className="animate-spin text-[#64748B]" />
                           ) : (
-                            <Camera size={24} className="text-[#171717]" />
+                            <Camera size={24} className="text-[#0F172A]" />
                           )}
                           <span>{compressing ? 'Compressing photo…' : 'Take photo of item'}</span>
-                          <span className="text-xs text-[#737373] font-normal">
+                          <span className="text-xs text-[#64748B] font-normal">
                             Resized automatically on your phone
                           </span>
                         </button>
@@ -933,7 +933,7 @@ export function ItemPage() {
                     </div>
 
                     {actionError && (
-                      <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+                      <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
                         {actionError}
                       </div>
                     )}
@@ -941,7 +941,7 @@ export function ItemPage() {
                     <button
                       type="submit"
                       disabled={submitting || compressing}
-                      className="w-full min-h-[52px] rounded-[8px] bg-[#171717] text-white font-semibold text-base flex items-center justify-center gap-2 hover:bg-[#262626] disabled:opacity-60 transition-colors cursor-pointer"
+                      className="w-full min-h-[52px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
                     >
                       {submitting && <Loader2 size={18} className="animate-spin" />}
                       <span>{submitting ? 'Claiming item…' : 'Confirm borrow'}</span>
@@ -952,9 +952,9 @@ export function ItemPage() {
             )}
 
             {item.status === 'BORROWED' && item.activeLoan?.canReturn && (
-              <div className="bg-white border border-[#E5E5E5] rounded-[8px] p-5 sm:p-6">
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6">
                 <form onSubmit={handleReturn} className="space-y-5">
-                  <div className="flex items-center justify-between text-xs text-[#737373] pb-3 border-b border-[#F0F0F0]">
+                  <div className="flex items-center justify-between text-xs text-[#64748B] pb-3 border-b border-slate-100">
                     <span>
                       {item.activeLoan.isMine ? 'Checked out to you' : `Admin return for ${item.activeLoan.borrowerFirstName}`}
                     </span>
@@ -964,7 +964,7 @@ export function ItemPage() {
                   </div>
 
                   <div>
-                    <p className="text-sm font-semibold text-[#171717] mb-2.5">How is the condition?</p>
+                    <p className="text-sm font-semibold text-[#0F172A] mb-2.5">How is the condition?</p>
                     <div className="grid grid-cols-3 gap-2">
                       {[
                         { id: 'OK', label: 'OK' },
@@ -975,14 +975,14 @@ export function ItemPage() {
                           key={opt.id}
                           type="button"
                           onClick={() => setCondition(opt.id)}
-                          className={`min-h-[48px] px-2 rounded-[8px] text-sm font-semibold border transition-colors cursor-pointer ${
+                          className={`min-h-[48px] px-2 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                             condition === opt.id
                               ? opt.id === 'DAMAGED'
                                 ? 'bg-red-700 text-white border-red-700'
                                 : opt.id === 'MINOR_ISSUE'
                                 ? 'bg-amber-600 text-white border-amber-600'
-                                : 'bg-[#171717] text-white border-[#171717]'
-                              : 'bg-[#FAFAFA] text-[#171717] border-[#E5E5E5] hover:border-[#171717]'
+                                : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 border-[#2563EB]'
+                              : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#2563EB]'
                           }`}
                         >
                           {opt.label}
@@ -998,7 +998,7 @@ export function ItemPage() {
 
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <label htmlFor="return-note" className="text-sm font-semibold text-[#171717]">
+                      <label htmlFor="return-note" className="text-sm font-semibold text-[#0F172A]">
                         Optional note
                       </label>
                       <VoiceNoteButton
@@ -1016,17 +1016,17 @@ export function ItemPage() {
                       placeholder="Speak in English, Hindi, or Bengali — or type a quick note"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
-                      className="w-full p-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm focus:outline-none focus:ring-2 focus:ring-[#171717]"
+                      className="w-full p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                     />
                     {voiceHint && (
-                      <p className="mt-1 text-xs text-[#737373]">
-                        Voice note detected: <strong className={voiceHint.severity === 'major' ? 'text-red-700' : 'text-[#171717]'}>{voiceHint.severity}</strong> ({voiceHint.category})
+                      <p className="mt-1 text-xs text-[#64748B]">
+                        Voice note detected: <strong className={voiceHint.severity === 'major' ? 'text-red-700' : 'text-[#0F172A]'}>{voiceHint.severity}</strong> ({voiceHint.category})
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <p className="text-sm font-semibold text-[#171717] mb-2">
+                    <p className="text-sm font-semibold text-[#0F172A] mb-2">
                       Return photo {requirePhotos ? '(required)' : '(optional)'}
                     </p>
                     <input
@@ -1042,16 +1042,16 @@ export function ItemPage() {
                         <img
                           src={photo.previewUrl}
                           alt="Return photo preview"
-                          className="w-full max-h-64 object-cover rounded-[8px] border border-[#E5E5E5]"
+                          className="w-full max-h-64 object-cover rounded-xl border border-[#E2E8F0]"
                         />
-                        <div className="flex items-center justify-between text-xs text-[#737373]">
+                        <div className="flex items-center justify-between text-xs text-[#64748B]">
                           <span className="font-mono tabular-nums">
                             Compressed: {Math.round(photo.sizeBytes / 1024)} KB
                           </span>
                           <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="text-[#171717] font-semibold underline underline-offset-4 cursor-pointer"
+                            className="text-[#0F172A] font-semibold underline underline-offset-4 cursor-pointer"
                           >
                             Retake photo
                           </button>
@@ -1062,12 +1062,12 @@ export function ItemPage() {
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={compressing}
-                        className="w-full min-h-[112px] rounded-[8px] border-2 border-dashed border-[#E5E5E5] bg-[#FAFAFA] hover:border-[#171717] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#171717] transition-colors cursor-pointer"
+                        className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#2563EB] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
                       >
                         {compressing ? (
-                          <Loader2 size={22} className="animate-spin text-[#737373]" />
+                          <Loader2 size={22} className="animate-spin text-[#64748B]" />
                         ) : (
-                          <Camera size={24} className="text-[#171717]" />
+                          <Camera size={24} className="text-[#0F172A]" />
                         )}
                         <span>{compressing ? 'Compressing photo…' : 'Take return photo'}</span>
                       </button>
@@ -1075,7 +1075,7 @@ export function ItemPage() {
                   </div>
 
                   {actionError && (
-                    <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
                       {actionError}
                     </div>
                   )}
@@ -1083,7 +1083,7 @@ export function ItemPage() {
                   <button
                     type="submit"
                     disabled={submitting || compressing}
-                    className="w-full min-h-[52px] rounded-[8px] bg-[#171717] text-white font-semibold text-base flex items-center justify-center gap-2 hover:bg-[#262626] disabled:opacity-60 transition-colors cursor-pointer"
+                    className="w-full min-h-[52px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
                   >
                     {submitting && <Loader2 size={18} className="animate-spin" />}
                     <span>{submitting ? 'Checking photo…' : 'Return item'}</span>
@@ -1093,22 +1093,22 @@ export function ItemPage() {
             )}
 
             {item.status === 'BORROWED' && !item.activeLoan?.canReturn && (
-              <div className="bg-white border border-[#E5E5E5] rounded-[8px] p-6 space-y-4">
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-4">
                 <div className="flex items-start gap-3">
-                  <Clock size={22} className={item.activeLoan?.isOverdue ? 'text-red-700 mt-0.5' : 'text-[#171717] mt-0.5'} />
+                  <Clock size={22} className={item.activeLoan?.isOverdue ? 'text-red-700 mt-0.5' : 'text-[#0F172A] mt-0.5'} />
                   <div>
-                    <h2 className="text-lg font-semibold text-[#171717]">
+                    <h2 className="text-lg font-semibold text-[#0F172A]">
                       Currently borrowed by {item.activeLoan?.borrowerFirstName}
                     </h2>
-                    <p className="text-sm text-[#737373] mt-1 font-mono tabular-nums">
+                    <p className="text-sm text-[#64748B] mt-1 font-mono tabular-nums">
                       Due {formatDateTime(item.activeLoan?.expectedReturnAt)}
                       {item.activeLoan?.isOverdue ? ' · Overdue' : ''}
                     </p>
                   </div>
                 </div>
                 {!user && (
-                  <div className="pt-4 border-t border-[#E5E5E5]">
-                    <p className="text-xs text-[#737373] mb-3">
+                  <div className="pt-4 border-t border-[#E2E8F0]">
+                    <p className="text-xs text-[#64748B] mb-3">
                       Are you the borrower? Sign in to return this item.
                     </p>
                     <IdentifyForm onSuccess={() => loadItem()} />
@@ -1118,7 +1118,7 @@ export function ItemPage() {
             )}
 
             {item.status === 'MAINTENANCE' && !returnDone && (
-              <div className="bg-amber-50 border border-amber-200 rounded-[8px] p-6 flex items-start gap-3">
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 flex items-start gap-3">
                 <ShieldAlert size={22} className="text-amber-800 shrink-0 mt-0.5" />
                 <div>
                   <h2 className="text-lg font-semibold text-amber-950">Being checked</h2>

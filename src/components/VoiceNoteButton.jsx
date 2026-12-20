@@ -110,7 +110,7 @@ export function VoiceNoteButton({ onTranscript, auth = 'user' }) {
         className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
           recording
             ? 'bg-red-700 text-white border-red-700'
-            : 'bg-[#FAFAFA] text-[#171717] border-[#E5E5E5] hover:border-[#171717]'
+            : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#2563EB]'
         }`}
       >
         {transcribing ? (
