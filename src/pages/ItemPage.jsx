@@ -5,7 +5,9 @@ import {
   Camera,
   CheckCircle2,
   AlertTriangle,
+  Check,
   Clock,
+  Copy,
   Download,
   Loader2,
   Mail,
@@ -14,6 +16,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
+import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { VoiceNoteButton } from '../components/VoiceNoteButton.jsx';
 import { apiFetch } from '../lib/api.js';
 import { subscribeLiveEvents } from '../lib/live.js';
@@ -184,6 +187,7 @@ export function ItemPage() {
   const [voiceHint, setVoiceHint] = useState(null);
   const [returnDone, setReturnDone] = useState(null);
   const [showQr, setShowQr] = useState(false);
+  const [copiedReceipt, setCopiedReceipt] = useState(false);
 
   const fileInputRef = useRef(null);
 
@@ -498,6 +502,17 @@ export function ItemPage() {
                   </div>
                 </div>
 
+                {returnDone.record.id && (returnDone.record.outPhotoHash || returnDone.record.inPhotoHash) && (
+                  <EvidenceCompare
+                    recordId={returnDone.record.id}
+                    hasOutPhoto={Boolean(returnDone.record.outPhotoHash)}
+                    hasInPhoto={Boolean(returnDone.record.inPhotoHash)}
+                    auth={adminStatus.authenticated ? 'any' : 'user'}
+                    compact
+                    dark
+                  />
+                )}
+
                 {returnDone.record.aiVerdict?.vision && (
                   <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-sm">
                     <p className="text-xs text-[#94A3B8] mb-1">Vision photo check</p>
@@ -518,13 +533,28 @@ export function ItemPage() {
                 )}
 
                 {returnDone.record.receiptHash && (
-                  <p
-                    title={returnDone.record.cfRay ? `${returnDone.record.receiptHash} (cf-ray: ${returnDone.record.cfRay})` : returnDone.record.receiptHash}
-                    className="text-[11px] font-mono text-[#94A3B8] truncate"
-                  >
-                    SHA-256 receipt: {returnDone.record.receiptHash.slice(0, 16)}…{returnDone.record.receiptHash.slice(-8)}
-                    {returnDone.record.edgeColo ? ` · Edge ${returnDone.record.edgeColo}` : ''}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2">
+                    <p
+                      title={returnDone.record.cfRay ? `${returnDone.record.receiptHash} (cf-ray: ${returnDone.record.cfRay})` : returnDone.record.receiptHash}
+                      className="text-[11px] font-mono text-[#CBD5E1] truncate"
+                    >
+                      SHA-256: {returnDone.record.receiptHash.slice(0, 14)}…{returnDone.record.receiptHash.slice(-8)}
+                      {returnDone.record.edgeColo ? ` · Edge ${returnDone.record.edgeColo}` : ''}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(returnDone.record.receiptHash).then(() => {
+                          setCopiedReceipt(true);
+                          setTimeout(() => setCopiedReceipt(false), 1800);
+                        }).catch(() => {});
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B8F36B] hover:opacity-80 shrink-0 cursor-pointer"
+                    >
+                      {copiedReceipt ? <Check size={13} /> : <Copy size={13} />}
+                      <span>{copiedReceipt ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
                 )}
 
                 <div className="flex flex-wrap gap-3 pt-1">
@@ -581,10 +611,10 @@ export function ItemPage() {
               <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-start gap-3">
                 <AlertTriangle size={20} className="text-amber-700 shrink-0 mt-0.5" />
                 <div className="text-sm text-amber-950">
-                  <p className="font-semibold">Someone just claimed this item</p>
+                  <p className="font-semibold">Atomic lock prevented double-borrow</p>
                   <p className="mt-0.5 text-amber-900">
                     {conflictInfo.borrowerFirstName
-                      ? `Borrowed by ${conflictInfo.borrowerFirstName}, due ${formatTime(conflictInfo.expectedReturnAt)}.`
+                      ? `Just claimed by ${conflictInfo.borrowerFirstName}, due ${formatTime(conflictInfo.expectedReturnAt)}.`
                       : conflictInfo.maintenanceReason || 'It is no longer available.'}
                   </p>
                 </div>

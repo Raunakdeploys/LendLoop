@@ -87,59 +87,45 @@ export function LandingPage() {
               A register tells you who borrowed it. LENDLOOP proves what condition it left in and what condition it came back in.
             </p>
 
-            {/* Primary Action: Enter item code */}
-            <form onSubmit={handleGo} className="bg-white border border-[#E5E7EB] rounded-2xl p-4 sm:p-5 max-w-lg">
-              <label
-                htmlFor="item-code-input"
-                className="block text-sm font-semibold text-[#111827] mb-2.5"
+            {/* Primary Action: Scan QR first, code fallback second */}
+            <form onSubmit={handleGo} className="bg-white border border-[#E5E7EB] rounded-2xl p-4 sm:p-5 max-w-lg space-y-3">
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="w-full min-h-[52px] px-5 rounded-xl bg-[#111827] text-[#B8F36B] font-semibold text-base flex items-center justify-center gap-2.5 hover:bg-[#1F2937] transition-colors cursor-pointer"
               >
-                Enter item code
-              </label>
-              <div className="flex flex-col sm:flex-row gap-3">
+                <ScanLine size={19} />
+                <span>Scan item QR</span>
+              </button>
+
+              <div className="flex items-center gap-2.5">
+                <label htmlFor="item-code-input" className="sr-only">Or enter 6-character code</label>
                 <input
                   id="item-code-input"
                   type="text"
                   autoComplete="off"
                   autoCapitalize="characters"
-                  placeholder="e.g. CHR65W"
+                  placeholder="Or type code (e.g. CHR65W)"
                   maxLength={10}
                   value={code}
                   onChange={(e) => {
                     setCode(e.target.value.toUpperCase());
                     if (codeError) setCodeError('');
                   }}
-                  className="flex-1 min-h-[48px] px-4 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] font-mono text-lg tracking-wider text-[#111827] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#111827]"
+                  className="flex-1 min-h-[46px] px-4 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] font-mono text-sm tracking-wider text-[#111827] placeholder:text-[#94A3B8] placeholder:font-sans placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-[#111827]"
                 />
                 <button
                   type="submit"
-                  className="min-h-[48px] px-5 rounded-xl bg-[#111827] text-[#B8F36B] font-semibold text-sm flex items-center justify-center gap-2 hover:bg-[#1F2937] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[46px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-[#111827] font-semibold text-sm flex items-center justify-center gap-1.5 hover:border-[#111827] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>Open</span>
-                  <ArrowRight size={17} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScannerOpen(true)}
-                  className="min-h-[48px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-[#111827] font-semibold text-sm flex items-center justify-center gap-1.5 hover:border-[#111827] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <ScanLine size={17} />
-                  <span>Scan QR</span>
+                  <span>Go</span>
+                  <ArrowRight size={15} />
                 </button>
               </div>
+
               {codeError && (
-                <p className="mt-2 text-xs text-red-700 font-medium">{codeError}</p>
+                <p className="text-xs text-red-700 font-medium">{codeError}</p>
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
-                <span>No app install required</span>
-                <span aria-hidden="true">·</span>
-                <Link to="/wall" className="text-[#111827] font-medium underline underline-offset-4 hover:opacity-75">
-                  Open live wall
-                </Link>
-                <span aria-hidden="true">·</span>
-                <Link to="/admin" className="text-[#111827] font-medium underline underline-offset-4 hover:opacity-75">
-                  Admin console
-                </Link>
-              </div>
             </form>
           </div>
 
@@ -186,38 +172,38 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Three-step explainer */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-6 py-8 border-y border-[#E5E7EB] mb-12">
-        <div className="flex gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#111827] text-[#B8F36B] flex items-center justify-center shrink-0">
-            <QrCode size={20} />
+      {/* Crisp 3-point differentiator strip */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-5 py-6 border-y border-[#E5E7EB] mb-10">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#111827] text-[#B8F36B] flex items-center justify-center shrink-0 mt-0.5">
+            <QrCode size={18} />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-[#111827]">01. Scan or type code</h2>
-            <p className="text-sm text-[#64748B] mt-1 leading-relaxed">
-              Scan the QR sticker on the charger or enter the 6-character code above. Sign in once with student ID and a 4-digit PIN.
+            <h2 className="text-sm font-bold text-[#111827]">Atomic borrow lock</h2>
+            <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
+              Two simultaneous grabs yield one checkout and one clean 409 block.
             </p>
           </div>
         </div>
-        <div className="flex gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#111827] text-[#B8F36B] flex items-center justify-center shrink-0">
-            <Camera size={20} />
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#111827] text-[#B8F36B] flex items-center justify-center shrink-0 mt-0.5">
+            <Camera size={18} />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-[#111827]">02. Snap photo evidence</h2>
-            <p className="text-sm text-[#64748B] mt-1 leading-relaxed">
-              Take a quick photo on borrow and return. Images are compressed on your phone before upload and stored with the loan record.
+            <h2 className="text-sm font-bold text-[#111827]">SHA-256 photo receipt</h2>
+            <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
+              Out and return photos are hashed together into a verifiable custody digest.
             </p>
           </div>
         </div>
-        <div className="flex gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#111827] text-[#B8F36B] flex items-center justify-center shrink-0">
-            <ShieldCheck size={20} />
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#111827] text-[#B8F36B] flex items-center justify-center shrink-0 mt-0.5">
+            <ShieldCheck size={18} />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-[#111827]">03. Escalate-only checks</h2>
-            <p className="text-sm text-[#64748B] mt-1 leading-relaxed">
-              Vision and note checks can flag possible damage for review, never clear a reported problem. Build your Loop Score with clean returns.
+            <h2 className="text-sm font-bold text-[#111827]">Escalate-only AI</h2>
+            <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
+              Automated checks can flag damage for review — never clear a reported problem.
             </p>
           </div>
         </div>

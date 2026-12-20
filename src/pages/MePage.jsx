@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Download, LogOut, Loader2, Plus, QrCode, X } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
-import { SecurePhoto } from '../components/SecurePhoto.jsx';
+import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { apiFetch } from '../lib/api.js';
 import { conditionLabel, formatDateTime, formatPriceLabel, formatRelative, statusLabel } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -242,15 +242,14 @@ export function MePage() {
                     </div>
                   </div>
                   {(rec.hasOutPhoto || rec.hasInPhoto) && (
-                    <div className="grid grid-cols-2 gap-3 mt-4">
-                      <div>
-                        <p className="text-[11px] text-[#64748B] mb-1">Borrow photo</p>
-                        <SecurePhoto recordId={rec.id} kind="out" auth="user" label="No borrow photo" />
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-[#64748B] mb-1">Return photo</p>
-                        <SecurePhoto recordId={rec.id} kind="in" auth="user" label="No return photo" />
-                      </div>
+                    <div className="mt-4">
+                      <EvidenceCompare
+                        recordId={rec.id}
+                        hasOutPhoto={rec.hasOutPhoto}
+                        hasInPhoto={rec.hasInPhoto}
+                        auth="user"
+                        compact
+                      />
                     </div>
                   )}
                   {rec.receiptHash && (

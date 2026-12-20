@@ -67,7 +67,7 @@ export function QrScannerModal({ open, onClose, onCode }) {
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
             ctx.drawImage(v, 0, 0, w, h);
             const imgData = ctx.getImageData(0, 0, w, h);
-            const decoded = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+            const decoded = jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
             if (decoded?.data) {
               const code = extractItemCode(decoded.data);
               if (code) {
@@ -89,14 +89,19 @@ export function QrScannerModal({ open, onClose, onCode }) {
       }
     };
 
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
     startCamera();
 
     return () => {
       stopped = true;
+      window.removeEventListener('keydown', onKeyDown);
       if (rafId) cancelAnimationFrame(rafId);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [open, onCode]);
+  }, [open, onCode, onClose]);
 
   if (!open) return null;
 

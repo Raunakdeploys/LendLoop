@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
-import { SecurePhoto } from '../components/SecurePhoto.jsx';
+import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { apiFetch } from '../lib/api.js';
 import { conditionLabel, formatDateTime, statusLabel } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -112,22 +112,14 @@ export function AdminItemHistoryPage() {
                 </div>
               </div>
 
-              {/* Side-by-side Out / Return photos */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs font-medium text-[#64748B] mb-1.5">Borrow photo (out)</p>
-                  <SecurePhoto recordId={rec.id} kind="out" auth="admin" label="No borrow photo" />
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-[#64748B] mb-1.5">Return photo (in)</p>
-                  <SecurePhoto
-                    recordId={rec.id}
-                    kind="in"
-                    auth="admin"
-                    label={rec.status === 'ACTIVE' ? 'Awaiting return' : 'No return photo'}
-                  />
-                </div>
-              </div>
+              {/* Interactive Out / Return photo comparison */}
+              <EvidenceCompare
+                recordId={rec.id}
+                hasOutPhoto={rec.hasOutPhoto}
+                hasInPhoto={rec.hasInPhoto}
+                auth="admin"
+                active={rec.status === 'ACTIVE'}
+              />
 
               {(rec.returnNote || rec.aiVerdict || rec.aiStatus === 'FAILED' || rec.receiptHash) && (
                 <div className="rounded-xl bg-[#F8F9F5] border border-[#E5E7EB] p-4 space-y-2 text-xs">

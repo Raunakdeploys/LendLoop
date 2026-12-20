@@ -1657,6 +1657,8 @@ app.delete('/api/admin/items/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM borrow_records WHERE item_id = ?').run(code);
   db.prepare('DELETE FROM activity_logs WHERE item_id = ?').run(code);
   db.prepare('DELETE FROM items WHERE id = ?').run(code);
+  scheduleNextAlarm();
+  broadcastEvent('wall:refresh', { reason: 'item:delete', itemId: code });
   res.json({ ok: true });
 });
 
@@ -1668,11 +1670,18 @@ app.delete('/api/admin/test-users', requireAdmin, (req, res) => {
   }
   const users = db.prepare('SELECT id FROM users WHERE student_id LIKE ?').all(`${prefix}%`);
   for (const u of users) {
+    const recs = db.prepare('SELECT out_photo_key, in_photo_key FROM borrow_records WHERE borrower_id = ?').all(u.id);
+    for (const r of recs) {
+      if (r.out_photo_key) photoStore.delete(r.out_photo_key);
+      if (r.in_photo_key) photoStore.delete(r.in_photo_key);
+    }
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
     db.prepare('DELETE FROM activity_logs WHERE user_id = ?').run(u.id);
     db.prepare('DELETE FROM borrow_records WHERE borrower_id = ?').run(u.id);
     db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
   }
+  scheduleNextAlarm();
+  broadcastEvent('wall:refresh', { reason: 'cleanup' });
   res.json({ ok: true, deleted: users.length });
 });
 

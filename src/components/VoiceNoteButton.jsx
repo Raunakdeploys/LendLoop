@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Mic, Square, Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/api.js';
 
@@ -7,8 +7,29 @@ export function VoiceNoteButton({ onTranscript, auth = 'user' }) {
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState('');
   const recorderRef = useRef(null);
+  const streamRef = useRef(null);
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+        recorderRef.current.onstop = null;
+        try { recorderRef.current.stop(); } catch { /* noop */ }
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
 
   const stopRecording = () => {
     if (timerRef.current) {
@@ -28,6 +49,11 @@ export function VoiceNoteButton({ onTranscript, auth = 'user' }) {
         throw new Error('Voice recording not supported here — type your note instead.');
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      streamRef.current = stream;
       const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
       const chosenType = preferredTypes.find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
       const recorder = chosenType ? new MediaRecorder(stream, { mimeType: chosenType }) : new MediaRecorder(stream);
@@ -38,6 +64,8 @@ export function VoiceNoteButton({ onTranscript, auth = 'user' }) {
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (streamRef.current === stream) streamRef.current = null;
+        if (!mountedRef.current) return;
         const mime = recorder.mimeType || 'audio/webm';
         const blob = new Blob(chunksRef.current, { type: mime });
         if (blob.size < 200) {
@@ -53,11 +81,13 @@ export function VoiceNoteButton({ onTranscript, auth = 'user' }) {
             auth,
             body: form,
           });
-          onTranscript(res.transcript, res.classification || null);
+          if (mountedRef.current) {
+            onTranscript(res.transcript, res.classification || null);
+          }
         } catch (err) {
-          setError(err.message);
+          if (mountedRef.current) setError(err.message);
         } finally {
-          setTranscribing(false);
+          if (mountedRef.current) setTranscribing(false);
         }
       };
 
@@ -67,7 +97,7 @@ export function VoiceNoteButton({ onTranscript, auth = 'user' }) {
       // Auto-stop after 12 seconds so notes stay snappy and frugal
       timerRef.current = setTimeout(stopRecording, 12000);
     } catch (err) {
-      setError(err?.message || 'Microphone permission denied.');
+      if (mountedRef.current) setError(err?.message || 'Microphone permission denied.');
     }
   };
 

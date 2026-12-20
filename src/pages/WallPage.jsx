@@ -53,6 +53,11 @@ export function WallPage() {
   }, []);
 
   const stats = wall?.stats;
+  const activeDueTimes = (wall?.items || [])
+    .filter((i) => i.status === 'BORROWED' && i.expectedReturnAt)
+    .map((i) => Number(i.expectedReturnAt))
+    .sort((a, b) => a - b);
+  const nextDueAt = activeDueTimes.length ? activeDueTimes[0] : null;
 
   return (
     <div className="min-h-screen bg-[#111827] text-[#F8F9F5] p-5 sm:p-8 flex flex-col">
@@ -76,6 +81,17 @@ export function WallPage() {
           </div>
         </div>
         <div className="flex items-center gap-4">
+          {nextDueAt && (
+            <span
+              className={`hidden sm:inline-block font-mono text-xs font-semibold tabular-nums px-2.5 py-1 rounded-md border ${
+                nextDueAt <= now
+                  ? 'border-red-500/60 bg-red-950/50 text-red-300'
+                  : 'border-white/15 bg-white/5 text-[#CBD5E1]'
+              }`}
+            >
+              Alarm: {formatCountdown(nextDueAt, now)}
+            </span>
+          )}
           <span className="font-mono text-lg sm:text-xl text-[#B8F36B] tabular-nums">
             {formatTime(now)}
           </span>

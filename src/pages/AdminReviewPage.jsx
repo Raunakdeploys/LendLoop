@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
-import { SecurePhoto } from '../components/SecurePhoto.jsx';
+import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { apiFetch } from '../lib/api.js';
 import { conditionLabel, formatDateTime } from '../lib/format.js';
 import { subscribeLiveEvents } from '../lib/live.js';
@@ -128,9 +128,14 @@ export function AdminReviewPage() {
           <div className="space-y-4">
             {data.flaggedRecords.map((rec) => (
               <div key={rec.id} className="bg-white border border-[#E5E7EB] rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-                <div className="md:col-span-5 grid grid-cols-2 gap-3">
-                  <SecurePhoto recordId={rec.id} kind="out" auth="admin" label="Out" className="w-full h-32 object-cover rounded-lg" />
-                  <SecurePhoto recordId={rec.id} kind="in" auth="admin" label="In" className="w-full h-32 object-cover rounded-lg" />
+                <div className="md:col-span-5">
+                  <EvidenceCompare
+                    recordId={rec.id}
+                    hasOutPhoto={rec.hasOutPhoto !== false}
+                    hasInPhoto={rec.hasInPhoto !== false}
+                    auth="admin"
+                    compact
+                  />
                 </div>
                 <div className="md:col-span-7 space-y-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">

@@ -1,12 +1,15 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Home, PlusCircle, User, Monitor, Shield } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Home, PlusCircle, User, Monitor, Shield, ScanLine } from 'lucide-react';
 import { LoopLogo } from './Logo.jsx';
+import { QrScannerModal } from './QrScannerModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function Layout({ children, wide = false }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const navItems = [
     { to: '/', label: 'Borrow', match: (p) => p === '/' || p.startsWith('/item/') },
@@ -50,12 +53,23 @@ export function Layout({ children, wide = false }) {
           </nav>
 
           <div className="flex items-center shrink-0">
-            <Link
-              to={user ? '/me' : '/item/CHR65W'}
-              className="px-4 py-2 min-h-[40px] flex items-center justify-center rounded-lg bg-[#111827] text-[#B8F36B] text-xs font-semibold hover:bg-[#1F2937] transition-colors whitespace-nowrap shrink-0"
-            >
-              {user ? user.firstName : 'Quick Scan'}
-            </Link>
+            {user ? (
+              <Link
+                to="/me"
+                className="px-4 py-2 min-h-[40px] flex items-center justify-center rounded-lg bg-[#111827] text-[#B8F36B] text-xs font-semibold hover:bg-[#1F2937] transition-colors whitespace-nowrap shrink-0"
+              >
+                {user.firstName}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="px-4 py-2 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#111827] text-[#B8F36B] text-xs font-semibold hover:bg-[#1F2937] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ScanLine size={14} />
+                <span>Scan QR</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -99,6 +113,15 @@ export function Layout({ children, wide = false }) {
           </Link>
         ))}
       </nav>
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onCode={(scannedCode) => {
+          setScannerOpen(false);
+          navigate(`/item/${scannedCode}`);
+        }}
+      />
     </div>
   );
 }
