@@ -111,12 +111,12 @@ export function QrScannerModal({ open, onClose, onCode }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm bg-[#111827] text-white rounded-2xl overflow-hidden border border-white/10"
+        className="w-full max-w-sm bg-[#171717] text-white rounded-[8px] overflow-hidden border border-white/10"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Camera size={16} className="text-[#B8F36B]" />
+            <Camera size={16} className="text-white" />
             <span>Scan item QR</span>
           </div>
           <button
@@ -139,23 +139,23 @@ export function QrScannerModal({ open, onClose, onCode }) {
           <canvas ref={canvasRef} className="hidden" />
 
           {!error && (
-            <div className="pointer-events-none absolute inset-10 border-2 border-[#B8F36B]/85 rounded-2xl" />
+            <div className="pointer-events-none absolute inset-10 border-2 border-[#171717]/85 rounded-[8px]" />
           )}
 
           {starting && !error && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-xs text-[#CBD5E1]">
-              <Loader2 size={22} className="animate-spin text-[#B8F36B]" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-xs text-[#D4D4D4]">
+              <Loader2 size={22} className="animate-spin text-white" />
               <span>Opening camera…</span>
             </div>
           )}
 
           {error && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#111827] gap-3">
-              <p className="text-sm text-[#F8F9F5] font-medium">{error}</p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#171717] gap-3">
+              <p className="text-sm text-[#FAFAFA] font-medium">{error}</p>
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] px-5 rounded-xl bg-[#B8F36B] text-[#111827] text-xs font-semibold cursor-pointer"
+                className="min-h-[44px] px-5 rounded-[8px] bg-white text-[#171717] text-xs font-semibold cursor-pointer"
               >
                 Type code instead
               </button>
@@ -163,7 +163,7 @@ export function QrScannerModal({ open, onClose, onCode }) {
           )}
         </div>
 
-        <p className="px-4 py-3 text-center text-xs text-[#94A3B8]">
+        <p className="px-4 py-3 text-center text-xs text-[#A3A3A3]">
           Point at any LENDLOOP sticker to open it instantly.
         </p>
       </div>

@@ -1,25 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-navy: #111827;
-  --color-navy-soft: #1F2937;
-  --color-lime-brand: #B8F36B;
-  --color-lime-deep: #9FE24A;
-  --color-canvas: #F8F9F5;
-  --color-slate-muted: #64748B;
-  --color-border-hair: #E5E7EB;
+  --color-navy: #171717;
+  --color-navy-soft: #262626;
+  --color-lime-brand: #171717;
+  --color-lime-deep: #000000;
+  --color-canvas: #FAFAFA;
+  --color-slate-muted: #737373;
+  --color-border-hair: #E5E5E5;
 }
 
 @layer base {
-  html {
+  html, body {
     font-family: var(--font-sans);
-    background-color: #F8F9F5;
-    color: #111827;
+    background-color: #FAFAFA;
+    color: #171717;
     scroll-behavior: smooth;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   h1, h2, h3, h4 {
@@ -27,7 +29,7 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: #111827;
+    outline-color: #171717;
   }
 }
 
@@ -93,7 +95,7 @@
   .sticker-card {
     break-inside: avoid;
     page-break-inside: avoid;
-    border: 1.5px dashed #111827 !important;
+    border: 1.5px dashed #171717 !important;
     box-shadow: none !important;
     background: #FFFFFF !important;
   }

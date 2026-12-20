@@ -116,7 +116,7 @@ export function AdminItemsPage() {
         <button
           type="button"
           onClick={() => setShowAdd((v) => !v)}
-          className="min-h-[42px] px-4 rounded-xl bg-[#111827] text-[#B8F36B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[42px] px-4 rounded-[8px] bg-[#171717] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
         >
           <Plus size={15} />
           <span>Add item</span>
@@ -124,64 +124,64 @@ export function AdminItemsPage() {
       }
     >
       {showAdd && (
-        <form onSubmit={handleCreate} className="bg-white border border-[#E5E7EB] rounded-2xl p-5 space-y-4">
+        <form onSubmit={handleCreate} className="bg-white border border-[#E5E5E5] rounded-[8px] p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#111827]">Register new equipment</h2>
-            <button type="button" onClick={() => setShowAdd(false)} className="text-[#64748B] hover:text-[#111827] cursor-pointer">
+            <h2 className="text-base font-bold text-[#171717]">Register new equipment</h2>
+            <button type="button" onClick={() => setShowAdd(false)} className="text-[#737373] hover:text-[#171717] cursor-pointer">
               <X size={18} />
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[#111827] mb-1">Item name</label>
+              <label className="block text-xs font-medium text-[#171717] mb-1">Item name</label>
               <input
                 type="text"
                 required
                 placeholder="e.g. USB-C 100W Charger"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#111827] mb-1">Category</label>
+              <label className="block text-xs font-medium text-[#171717] mb-1">Category</label>
               <input
                 type="text"
                 required
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#111827] mb-1">Location</label>
+              <label className="block text-xs font-medium text-[#171717] mb-1">Location</label>
               <input
                 type="text"
                 required
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-sm"
+                className="w-full min-h-[44px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#111827] mb-1">Code (optional)</label>
+              <label className="block text-xs font-medium text-[#171717] mb-1">Code (optional)</label>
               <input
                 type="text"
                 maxLength={10}
                 placeholder="Auto-generated"
                 value={form.id}
                 onChange={(e) => setForm({ ...form, id: e.target.value.toUpperCase() })}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-sm font-mono uppercase"
+                className="w-full min-h-[44px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm font-mono uppercase"
               />
             </div>
           </div>
           <div className="flex flex-wrap items-end gap-3 pt-1">
             <div>
-              <label className="block text-xs font-medium text-[#111827] mb-1">Pricing</label>
+              <label className="block text-xs font-medium text-[#171717] mb-1">Pricing</label>
               <select
                 value={form.pricingMode}
                 onChange={(e) => setForm({ ...form, pricingMode: e.target.value })}
-                className="min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-sm"
+                className="min-h-[44px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm"
               >
                 <option value="FREE">Free</option>
                 <option value="PAID">Paid</option>
@@ -190,18 +190,18 @@ export function AdminItemsPage() {
             {form.pricingMode === 'PAID' && (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-[#111827] mb-1">Charge (₹)</label>
+                  <label className="block text-xs font-medium text-[#171717] mb-1">Charge (₹)</label>
                   <input
                     type="number"
                     min={1}
                     max={5000}
                     value={form.priceAmount}
                     onChange={(e) => setForm({ ...form, priceAmount: e.target.value })}
-                    className="w-24 min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-sm font-mono"
+                    className="w-24 min-h-[44px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#111827] mb-1">Per (hrs)</label>
+                  <label className="block text-xs font-medium text-[#171717] mb-1">Per (hrs)</label>
                   <input
                     type="number"
                     min={0.5}
@@ -209,7 +209,7 @@ export function AdminItemsPage() {
                     step={0.5}
                     value={form.priceDurationHours}
                     onChange={(e) => setForm({ ...form, priceDurationHours: e.target.value })}
-                    className="w-24 min-h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-sm font-mono"
+                    className="w-24 min-h-[44px] px-3 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-sm font-mono"
                   />
                 </div>
               </>
@@ -220,7 +220,7 @@ export function AdminItemsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] px-5 rounded-xl bg-[#111827] text-[#B8F36B] text-xs font-semibold flex items-center gap-2 cursor-pointer"
+              className="min-h-[44px] px-5 rounded-[8px] bg-[#171717] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer"
             >
               {saving && <Loader2 size={14} className="animate-spin" />}
               <span>Save item</span>
@@ -232,23 +232,23 @@ export function AdminItemsPage() {
       {/* Search + filter */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737373]" />
           <input
             type="text"
             placeholder="Search by name, code, or desk"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-[#E5E7EB] bg-white text-sm"
+            className="w-full min-h-[44px] pl-10 pr-4 rounded-[8px] border border-[#E5E5E5] bg-white text-sm"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 bg-[#EAECE4] rounded-xl self-start">
+        <div className="flex items-center gap-1 p-1 bg-[#EFEFED] rounded-[8px] self-start">
           {['ALL', 'AVAILABLE', 'BORROWED', 'MAINTENANCE'].map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setStatusFilter(s)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0 ${
-                statusFilter === s ? 'bg-white text-[#111827] shadow-sm' : 'text-[#64748B]'
+                statusFilter === s ? 'bg-white text-[#171717] shadow-sm' : 'text-[#737373]'
               }`}
             >
               {s === 'ALL' ? 'All' : statusLabel(s)}
@@ -258,10 +258,10 @@ export function AdminItemsPage() {
       </div>
 
       {/* Items table */}
-      <div className="bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden">
+      <div className="bg-white border border-[#E5E5E5] rounded-[8px] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#F8F9F5] border-b border-[#E5E7EB] text-xs text-[#64748B]">
+            <thead className="bg-[#FAFAFA] border-b border-[#E5E5E5] text-xs text-[#737373]">
               <tr>
                 <th className="py-3 px-5 font-medium">Code</th>
                 <th className="py-3 px-4 font-medium">Item</th>
@@ -271,44 +271,44 @@ export function AdminItemsPage() {
                 <th className="py-3 px-5 font-medium text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
+            <tbody className="divide-y divide-[#F0F0F0]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#64748B]">Loading inventory…</td>
+                  <td colSpan={6} className="py-8 text-center text-[#737373]">Loading inventory…</td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#64748B]">No matching items.</td>
+                  <td colSpan={6} className="py-8 text-center text-[#737373]">No matching items.</td>
                 </tr>
               ) : (
                 filtered.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F8F9F5]">
-                    <td className="py-3 px-5 font-mono font-semibold text-[#111827] tabular-nums">{item.id}</td>
+                  <tr key={item.id} className="hover:bg-[#FAFAFA]">
+                    <td className="py-3 px-5 font-mono font-semibold text-[#171717] tabular-nums">{item.id}</td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-[#111827]">{item.name}</div>
-                      <div className="text-xs text-[#64748B]">
-                        {item.category} · <span className={item.pricingMode === 'PAID' ? 'font-mono text-[#111827] font-semibold' : ''}>{formatPriceLabel(item)}</span>
+                      <div className="font-semibold text-[#171717]">{item.name}</div>
+                      <div className="text-xs text-[#737373]">
+                        {item.category} · <span className={item.pricingMode === 'PAID' ? 'font-mono text-[#171717] font-semibold' : ''}>{formatPriceLabel(item)}</span>
                         {item.ownerName ? ` · ${item.ownerName}` : ''}
                       </div>
                       {(item.ownerEmail || item.ownerPhone) && (
-                        <div className="text-[11px] text-[#64748B] font-mono mt-0.5">
+                        <div className="text-[11px] text-[#737373] font-mono mt-0.5">
                           {[item.ownerEmail, item.ownerPhone].filter(Boolean).join(' · ')}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-xs text-[#475569]">{item.location}</td>
+                    <td className="py-3 px-4 text-xs text-[#525252]">{item.location}</td>
                     <td className="py-3 px-4 text-xs font-semibold">
                       <span className={
                         item.status === 'AVAILABLE'
                           ? 'text-emerald-800'
                           : item.status === 'MAINTENANCE'
                           ? 'text-amber-800'
-                          : 'text-[#111827]'
+                          : 'text-[#171717]'
                       }>
                         {statusLabel(item.status)}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#475569]">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#525252]">
                       {item.totalLoans}
                     </td>
                     <td className="py-3 px-5 text-right">
@@ -316,14 +316,14 @@ export function AdminItemsPage() {
                         <button
                           type="button"
                           onClick={() => setQrItem(item)}
-                          className="text-xs font-semibold text-[#111827] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          className="text-xs font-semibold text-[#171717] hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <QrCode size={14} />
                           <span>QR</span>
                         </button>
                         <Link
                           to={`/admin/item/${item.id}`}
-                          className="text-xs font-semibold text-[#111827] hover:underline"
+                          className="text-xs font-semibold text-[#171717] hover:underline"
                         >
                           History
                         </Link>
@@ -344,12 +344,12 @@ export function AdminItemsPage() {
           onClick={() => setQrItem(null)}
         >
           <div
-            className="bg-white rounded-2xl p-6 max-w-xs w-full text-center space-y-4"
+            className="bg-white rounded-[8px] p-6 max-w-xs w-full text-center space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-sm font-bold text-[#111827]">{qrItem.id}</span>
-              <button type="button" onClick={() => setQrItem(null)} className="text-[#64748B] hover:text-[#111827] cursor-pointer">
+              <span className="font-mono text-sm font-bold text-[#171717]">{qrItem.id}</span>
+              <button type="button" onClick={() => setQrItem(null)} className="text-[#737373] hover:text-[#171717] cursor-pointer">
                 <X size={18} />
               </button>
             </div>
@@ -357,24 +357,24 @@ export function AdminItemsPage() {
               <img
                 src={qrItem.qrDataUrl || qrItem.qrImageUrl || `/api/items/${qrItem.id}/qr`}
                 alt={`QR code for ${qrItem.name}`}
-                className="w-52 h-52 object-contain rounded-xl border border-[#E5E7EB] p-2"
+                className="w-52 h-52 object-contain rounded-[8px] border border-[#E5E5E5] p-2"
               />
             </div>
             <div>
-              <p className="font-bold text-[#111827]">{qrItem.name}</p>
-              <p className="text-xs text-[#64748B] mt-0.5">{formatPriceLabel(qrItem)} · {qrItem.location}</p>
+              <p className="font-bold text-[#171717]">{qrItem.name}</p>
+              <p className="text-xs text-[#737373] mt-0.5">{formatPriceLabel(qrItem)} · {qrItem.location}</p>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <a
                 href={`/api/items/${qrItem.id}/qr?download=1`}
-                className="min-h-[44px] rounded-xl border border-[#CBD5E1] bg-[#F8F9F5] text-[#111827] text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="min-h-[44px] rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] text-[#171717] text-xs font-semibold flex items-center justify-center gap-1.5"
               >
                 <Download size={14} />
                 <span>Download</span>
               </a>
               <Link
                 to={`/item/${qrItem.id}`}
-                className="min-h-[44px] rounded-xl bg-[#111827] text-[#B8F36B] text-xs font-semibold flex items-center justify-center"
+                className="min-h-[44px] rounded-[8px] bg-[#171717] text-white text-xs font-semibold flex items-center justify-center"
               >
                 Open page
               </Link>

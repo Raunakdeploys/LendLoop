@@ -10,7 +10,7 @@ export function QrCode({ value, size = 160, className = '' }) {
       width: size * 2,
       margin: 1,
       color: {
-        dark: '#111827',
+        dark: '#171717',
         light: '#FFFFFF',
       },
       errorCorrectionLevel: 'M',
@@ -31,7 +31,7 @@ export function QrCode({ value, size = 160, className = '' }) {
     return (
       <div
         style={{ width: size, height: size }}
-        className={`bg-white border border-[#E5E7EB] rounded-lg flex items-center justify-center text-xs text-[#64748B] ${className}`}
+        className={`bg-white border border-[#E5E5E5] rounded-lg flex items-center justify-center text-xs text-[#737373] ${className}`}
       >
         QR…
       </div>

@@ -49,7 +49,7 @@ export function AdminOverviewPage() {
         <div className="flex items-center gap-2">
           <Link
             to="/admin/items?new=1"
-            className="min-h-[40px] px-4 rounded-xl bg-[#111827] text-[#B8F36B] text-xs font-semibold flex items-center gap-1.5 hover:bg-[#1F2937]"
+            className="min-h-[40px] px-4 rounded-[8px] bg-[#171717] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#262626]"
           >
             <Plus size={14} />
             <span>Register item</span>
@@ -57,7 +57,7 @@ export function AdminOverviewPage() {
           <button
             type="button"
             onClick={() => load(false)}
-            className="min-h-[40px] px-4 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#111827] flex items-center gap-1.5 hover:border-[#111827] cursor-pointer"
+            className="min-h-[40px] px-4 rounded-[8px] border border-[#E5E5E5] bg-white text-xs font-semibold text-[#171717] flex items-center gap-1.5 hover:border-[#171717] cursor-pointer"
           >
             <RefreshCw size={14} />
             <span>Refresh</span>
@@ -66,7 +66,7 @@ export function AdminOverviewPage() {
       }
     >
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">{error}</div>
+        <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-xs text-red-800">{error}</div>
       )}
 
       {/* KPI Strip */}
@@ -78,9 +78,9 @@ export function AdminOverviewPage() {
           { label: 'Overdue', value: counts?.overdue, accent: counts?.overdue > 0 ? 'text-red-700' : '' },
           { label: 'In review', value: counts?.maintenance, accent: counts?.maintenance > 0 ? 'text-amber-800' : '' },
         ].map((kpi) => (
-          <div key={kpi.label} className="bg-white border border-[#E5E7EB] rounded-2xl p-5">
-            <p className="text-xs text-[#64748B]">{kpi.label}</p>
-            <p className={`text-3xl font-bold font-mono tabular-nums mt-1.5 ${kpi.accent || 'text-[#111827]'}`}>
+          <div key={kpi.label} className="bg-white border border-[#E5E5E5] rounded-[8px] p-5">
+            <p className="text-xs text-[#737373]">{kpi.label}</p>
+            <p className={`text-3xl font-bold font-mono tabular-nums mt-1.5 ${kpi.accent || 'text-[#171717]'}`}>
               {loading ? '—' : kpi.value ?? 0}
             </p>
           </div>
@@ -89,45 +89,45 @@ export function AdminOverviewPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Active Loans */}
-        <section className="lg:col-span-7 bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#111827]">Active loans</h2>
-            <span className="text-xs font-mono text-[#64748B] tabular-nums">
+        <section className="lg:col-span-7 bg-white border border-[#E5E5E5] rounded-[8px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E5E5E5] flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#171717]">Active loans</h2>
+            <span className="text-xs font-mono text-[#737373] tabular-nums">
               {data?.activeLoans?.length || 0} out
             </span>
           </div>
           {!data?.activeLoans?.length ? (
-            <div className="p-8 text-center text-sm text-[#64748B]">
+            <div className="p-8 text-center text-sm text-[#737373]">
               No items are currently borrowed.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#F8F9F5] border-b border-[#E5E7EB] text-xs text-[#64748B]">
+                <thead className="bg-[#FAFAFA] border-b border-[#E5E5E5] text-xs text-[#737373]">
                   <tr>
                     <th className="py-2.5 px-5 font-medium">Item</th>
                     <th className="py-2.5 px-4 font-medium">Borrower</th>
                     <th className="py-2.5 px-5 font-medium text-right">Due</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
+                <tbody className="divide-y divide-[#F0F0F0]">
                   {data.activeLoans.map((loan) => (
-                    <tr key={loan.id} className="hover:bg-[#F8F9F5]">
+                    <tr key={loan.id} className="hover:bg-[#FAFAFA]">
                       <td className="py-3 px-5">
-                        <Link to={`/admin/item/${loan.itemId}`} className="font-semibold text-[#111827] hover:underline">
+                        <Link to={`/admin/item/${loan.itemId}`} className="font-semibold text-[#171717] hover:underline">
                           {loan.itemName}
                         </Link>
-                        <div className="text-xs font-mono text-[#64748B] tabular-nums">{loan.itemId}</div>
+                        <div className="text-xs font-mono text-[#737373] tabular-nums">{loan.itemId}</div>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="text-[#111827] font-medium">{loan.borrowerName}</div>
-                        <div className="text-xs font-mono text-[#64748B]">{loan.studentId}</div>
+                        <div className="text-[#171717] font-medium">{loan.borrowerName}</div>
+                        <div className="text-xs font-mono text-[#737373]">{loan.studentId}</div>
                       </td>
                       <td className="py-3 px-5 text-right">
-                        <div className={`text-xs font-mono font-semibold tabular-nums ${loan.isOverdue ? 'text-red-700' : 'text-[#111827]'}`}>
+                        <div className={`text-xs font-mono font-semibold tabular-nums ${loan.isOverdue ? 'text-red-700' : 'text-[#171717]'}`}>
                           {loan.isOverdue ? 'OVERDUE' : formatDateTime(loan.expectedReturnAt)}
                         </div>
-                        <div className="text-[11px] text-[#64748B]">
+                        <div className="text-[11px] text-[#737373]">
                           {formatRelative(loan.expectedReturnAt)}
                         </div>
                       </td>
@@ -140,14 +140,14 @@ export function AdminOverviewPage() {
         </section>
 
         {/* Recent Activity */}
-        <section className="lg:col-span-5 bg-white border border-[#E5E7EB] rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#E5E7EB]">
-            <h2 className="text-base font-bold text-[#111827]">Recent activity</h2>
+        <section className="lg:col-span-5 bg-white border border-[#E5E5E5] rounded-[8px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E5E5E5]">
+            <h2 className="text-base font-bold text-[#171717]">Recent activity</h2>
           </div>
           {!data?.activity?.length ? (
-            <div className="p-8 text-center text-sm text-[#64748B]">No events logged yet.</div>
+            <div className="p-8 text-center text-sm text-[#737373]">No events logged yet.</div>
           ) : (
-            <ul className="divide-y divide-[#F1F5F9] max-h-[420px] overflow-y-auto">
+            <ul className="divide-y divide-[#F0F0F0] max-h-[420px] overflow-y-auto">
               {data.activity.map((ev) => (
                 <li key={ev.id} className="px-5 py-3 text-sm">
                   <div className="flex items-center justify-between gap-2 text-xs mb-0.5">
@@ -158,15 +158,15 @@ export function AdminOverviewPage() {
                         ? 'text-amber-800'
                         : ev.action === 'RESOLVED'
                         ? 'text-emerald-800'
-                        : 'text-[#111827]'
+                        : 'text-[#171717]'
                     }`}>
                       {ev.action}
                     </span>
-                    <span className="font-mono text-[#64748B] tabular-nums">
+                    <span className="font-mono text-[#737373] tabular-nums">
                       {formatRelative(ev.createdAt)}
                     </span>
                   </div>
-                  <p className="text-xs text-[#475569] leading-relaxed">{ev.details}</p>
+                  <p className="text-xs text-[#525252] leading-relaxed">{ev.details}</p>
                 </li>
               ))}
             </ul>

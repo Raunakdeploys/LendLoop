@@ -56,9 +56,9 @@ function useAuthPhoto(recordId, kind, auth, enabled) {
 function EmptyPhoto({ label, heightClass }) {
   return (
     <div
-      className={`w-full ${heightClass} rounded-xl bg-[#F1F5F9] border border-[#E5E7EB] flex flex-col items-center justify-center text-xs text-[#64748B] gap-1.5`}
+      className={`w-full ${heightClass} rounded-[8px] bg-[#F2F2F0] flex flex-col items-center justify-center text-xs text-[#737373] gap-1.5`}
     >
-      <Camera size={18} strokeWidth={1.6} />
+      <Camera size={18} strokeWidth={1.5} />
       <span>{label}</span>
     </div>
   );
@@ -93,21 +93,21 @@ export function EvidenceCompare({
     <div className="space-y-2.5">
       {canSlide && (
         <div className="flex items-center justify-between gap-2">
-          <p className={`text-[11px] font-medium ${dark ? 'text-[#CBD5E1]' : 'text-[#64748B]'}`}>
+          <p className={`text-[12px] ${dark ? 'text-[#D4D4D4]' : 'text-[#737373]'}`}>
             {showingSlider ? 'Drag slider to compare borrow vs return condition' : 'Side-by-side condition photos'}
           </p>
-          <div className={`inline-flex items-center gap-0.5 p-0.5 rounded-lg shrink-0 ${dark ? 'bg-white/10' : 'bg-[#EAECE4]'}`}>
+          <div className="inline-flex items-center gap-3 shrink-0 text-[12px]">
             <button
               type="button"
               onClick={() => setMode('slider')}
-              className={`px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                 mode === 'slider'
                   ? dark
-                    ? 'bg-[#B8F36B] text-[#111827]'
-                    : 'bg-white text-[#111827] shadow-sm'
+                    ? 'text-white font-medium'
+                    : 'text-[#171717] font-medium'
                   : dark
-                  ? 'text-[#CBD5E1] hover:text-white'
-                  : 'text-[#64748B] hover:text-[#111827]'
+                  ? 'text-[#A3A3A3] hover:text-white'
+                  : 'text-[#737373] hover:text-[#171717]'
               }`}
             >
               <SlidersHorizontal size={12} />
@@ -116,14 +116,14 @@ export function EvidenceCompare({
             <button
               type="button"
               onClick={() => setMode('side')}
-              className={`px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
                 mode === 'side'
                   ? dark
-                    ? 'bg-[#B8F36B] text-[#111827]'
-                    : 'bg-white text-[#111827] shadow-sm'
+                    ? 'text-white font-medium'
+                    : 'text-[#171717] font-medium'
                   : dark
-                  ? 'text-[#CBD5E1] hover:text-white'
-                  : 'text-[#64748B] hover:text-[#111827]'
+                  ? 'text-[#A3A3A3] hover:text-white'
+                  : 'text-[#737373] hover:text-[#171717]'
               }`}
             >
               <Columns2 size={12} />
@@ -134,7 +134,7 @@ export function EvidenceCompare({
       )}
 
       {showingSlider ? (
-        <div className={`relative w-full ${sliderHeightClass} rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#111827] select-none`}>
+        <div className={`relative w-full ${sliderHeightClass} rounded-[8px] overflow-hidden bg-[#171717] select-none`}>
           {/* Return photo (IN) sits full width underneath */}
           <img
             src={inn.url}
@@ -157,19 +157,19 @@ export function EvidenceCompare({
           </div>
 
           {/* Corner labels */}
-          <span className="pointer-events-none absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#111827]/80 text-[#B8F36B] font-mono text-[10px] font-bold tracking-wider">
+          <span className="pointer-events-none absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#171717]/80 text-white font-mono text-[10px] font-medium tracking-wider">
             OUT
           </span>
-          <span className="pointer-events-none absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-[#111827]/80 text-white font-mono text-[10px] font-bold tracking-wider">
+          <span className="pointer-events-none absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-[#171717]/80 text-white font-mono text-[10px] font-medium tracking-wider">
             IN
           </span>
 
           {/* Vertical divider + handle */}
           <div
-            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#B8F36B] shadow"
+            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-white"
             style={{ left: `${split}%`, transform: 'translateX(-50%)' }}
           >
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#111827] border-2 border-[#B8F36B] text-[#B8F36B] flex items-center justify-center shadow-md">
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-[#E5E5E5] text-[#171717] flex items-center justify-center">
               <SlidersHorizontal size={13} />
             </div>
           </div>
@@ -188,33 +188,33 @@ export function EvidenceCompare({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <p className="text-[11px] font-medium text-[#64748B] mb-1">Borrow photo (out)</p>
+            <p className={`text-[12px] mb-1 ${dark ? 'text-[#A3A3A3]' : 'text-[#737373]'}`}>Borrow photo (out)</p>
             {out.url ? (
               <img
                 src={out.url}
                 alt="Borrow photo (out)"
                 referrerPolicy="no-referrer"
-                className={`w-full ${heightClass} object-cover rounded-xl border border-[#E5E7EB] bg-white`}
+                className={`w-full ${heightClass} object-cover rounded-[8px] bg-[#F2F2F0]`}
               />
             ) : out.failed ? (
               <EmptyPhoto label="No borrow photo" heightClass={heightClass} />
             ) : (
-              <div className={`w-full ${heightClass} rounded-xl bg-[#F1F5F9] animate-pulse`} />
+              <div className={`w-full ${heightClass} rounded-[8px] bg-[#EBEBEB] animate-pulse`} />
             )}
           </div>
           <div>
-            <p className="text-[11px] font-medium text-[#64748B] mb-1">Return photo (in)</p>
+            <p className={`text-[12px] mb-1 ${dark ? 'text-[#A3A3A3]' : 'text-[#737373]'}`}>Return photo (in)</p>
             {inn.url ? (
               <img
                 src={inn.url}
                 alt="Return photo (in)"
                 referrerPolicy="no-referrer"
-                className={`w-full ${heightClass} object-cover rounded-xl border border-[#E5E7EB] bg-white`}
+                className={`w-full ${heightClass} object-cover rounded-[8px] bg-[#F2F2F0]`}
               />
             ) : inn.failed ? (
               <EmptyPhoto label={active ? 'Awaiting return' : 'No return photo'} heightClass={heightClass} />
             ) : (
-              <div className={`w-full ${heightClass} rounded-xl bg-[#F1F5F9] animate-pulse`} />
+              <div className={`w-full ${heightClass} rounded-[8px] bg-[#EBEBEB] animate-pulse`} />
             )}
           </div>
         </div>

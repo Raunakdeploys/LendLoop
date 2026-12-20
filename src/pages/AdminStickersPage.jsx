@@ -26,7 +26,7 @@ export function AdminStickersPage() {
         <button
           type="button"
           onClick={() => window.print()}
-          className="min-h-[42px] px-4 rounded-xl bg-[#111827] text-[#B8F36B] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[42px] px-4 rounded-[8px] bg-[#171717] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
         >
           <Printer size={15} />
           <span>Print sheet</span>
@@ -34,7 +34,7 @@ export function AdminStickersPage() {
       }
     >
       {loading ? (
-        <div className="py-12 text-center text-sm text-[#64748B]">Loading QR stickers…</div>
+        <div className="py-12 text-center text-sm text-[#737373]">Loading QR stickers…</div>
       ) : (
         <div className="print-sheet grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {items.map((item) => {
@@ -42,11 +42,11 @@ export function AdminStickersPage() {
             return (
               <div
                 key={item.id}
-                className="sticker-card bg-white border-2 border-dashed border-[#CBD5E1] rounded-2xl p-5 flex flex-col items-center text-center"
+                className="sticker-card bg-white border-2 border-dashed border-[#E5E5E5] rounded-[8px] p-5 flex flex-col items-center text-center"
               >
                 <div className="flex items-center gap-2 mb-3">
                   <LoopLogo size={20} />
-                  <span className="text-xs font-bold tracking-tight text-[#111827]" style={{ fontFamily: 'var(--font-display)' }}>
+                  <span className="text-xs font-bold tracking-tight text-[#171717]" style={{ fontFamily: 'var(--font-display)' }}>
                     LENDLOOP
                   </span>
                 </div>
@@ -55,17 +55,17 @@ export function AdminStickersPage() {
                   alt={`QR code for ${item.name} (${item.id})`}
                   width={144}
                   height={144}
-                  className="w-36 h-36 rounded-lg border border-[#E5E7EB] bg-white p-1"
+                  className="w-36 h-36 rounded-lg border border-[#E5E5E5] bg-white p-1"
                 />
-                <p className="mt-3 font-bold text-base text-[#111827] leading-snug">{item.name}</p>
-                <p className="mt-1 font-mono text-xl font-bold tracking-[0.18em] text-[#111827] tabular-nums">
+                <p className="mt-3 font-bold text-base text-[#171717] leading-snug">{item.name}</p>
+                <p className="mt-1 font-mono text-xl font-bold tracking-[0.18em] text-[#171717] tabular-nums">
                   {item.id}
                 </p>
-                <p className="mt-1 text-[11px] font-semibold text-[#111827]">
+                <p className="mt-1 text-[11px] font-semibold text-[#171717]">
                   {formatPriceLabel(item)}
                   {item.ownerFirstName ? ` · Listed by ${item.ownerFirstName}` : ''}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#64748B]">
+                <p className="mt-0.5 text-[11px] text-[#737373]">
                   Scan to borrow &amp; return · {item.location}
                 </p>
               </div>

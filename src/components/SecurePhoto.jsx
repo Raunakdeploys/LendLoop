@@ -48,7 +48,7 @@ export function SecurePhoto({ recordId, kind, label, auth = 'any', className = '
 
   if (failed) {
     return (
-      <div className="w-full h-44 rounded-lg bg-[#F1F5F9] border border-[#E5E7EB] flex flex-col items-center justify-center text-xs text-[#64748B] gap-1.5">
+      <div className="w-full h-44 rounded-lg bg-[#F2F2F0] border border-[#E5E5E5] flex flex-col items-center justify-center text-xs text-[#737373] gap-1.5">
         <Camera size={20} strokeWidth={1.6} />
         <span>{label || 'No photo'}</span>
       </div>
@@ -57,7 +57,7 @@ export function SecurePhoto({ recordId, kind, label, auth = 'any', className = '
 
   if (!objectUrl) {
     return (
-      <div className="w-full h-44 rounded-lg bg-[#F1F5F9] animate-pulse" aria-label="Loading photo evidence" />
+      <div className="w-full h-44 rounded-lg bg-[#F2F2F0] animate-pulse" aria-label="Loading photo evidence" />
     );
   }
 
@@ -66,7 +66,7 @@ export function SecurePhoto({ recordId, kind, label, auth = 'any', className = '
       src={objectUrl}
       alt={label || `${kind} evidence photo`}
       referrerPolicy="no-referrer"
-      className={`${className} border border-[#E5E7EB] bg-white`}
+      className={`${className} border border-[#E5E5E5] bg-white`}
     />
   );
 }
