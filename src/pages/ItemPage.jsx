@@ -188,6 +188,10 @@ export function ItemPage() {
   const [note, setNote] = useState('');
   const [voiceHint, setVoiceHint] = useState(null);
   const [returnDone, setReturnDone] = useState(null);
+  const [pickupPhoto, setPickupPhoto] = useState(null);
+  const [pickupCompressing, setPickupCompressing] = useState(false);
+  const [pickupUploading, setPickupUploading] = useState(false);
+  const [pickupError, setPickupError] = useState('');
   const [showQr, setShowQr] = useState(false);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -195,6 +199,7 @@ export function ItemPage() {
   const [now, setNow] = useState(() => Date.now());
 
   const fileInputRef = useRef(null);
+  const pickupFileInputRef = useRef(null);
 
   const loadItem = useCallback(async () => {
     setLoading(true);
@@ -216,6 +221,8 @@ export function ItemPage() {
   useEffect(() => {
     loadItem();
     setPhoto(null);
+    setPickupPhoto(null);
+    setPickupError('');
     setActionError('');
     setConflictInfo(null);
     setBorrowDone(null);
@@ -263,6 +270,12 @@ export function ItemPage() {
     };
   }, [photo]);
 
+  useEffect(() => {
+    return () => {
+      if (pickupPhoto?.previewUrl) URL.revokeObjectURL(pickupPhoto.previewUrl);
+    };
+  }, [pickupPhoto]);
+
   const handlePhotoSelect = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -280,6 +293,45 @@ export function ItemPage() {
     }
   };
 
+  const handlePickupPhotoSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPickupError('');
+    setPickupCompressing(true);
+    try {
+      const compressed = await compressImageFile(file, 1024, 0.8);
+      if (pickupPhoto?.previewUrl) URL.revokeObjectURL(pickupPhoto.previewUrl);
+      setPickupPhoto(compressed);
+    } catch (err) {
+      setPickupError(err.message);
+    } finally {
+      setPickupCompressing(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleUploadPickupPhoto = async () => {
+    if (!pickupPhoto?.file || !item?.activeLoan?.recordId) return;
+    setPickupError('');
+    setPickupUploading(true);
+    try {
+      const form = new FormData();
+      form.set('photo', pickupPhoto.file, 'out.jpg');
+      await apiFetch(`/api/borrow/${encodeURIComponent(item.activeLoan.recordId)}/out-photo`, {
+        method: 'POST',
+        auth: item.activeLoan.isMine ? 'user' : 'admin',
+        body: form,
+      });
+      setPickupPhoto(null);
+      setBorrowDone((prev) => (prev ? { ...prev, hasOutPhoto: true } : prev));
+      await loadItem();
+    } catch (err) {
+      setPickupError(err.message);
+    } finally {
+      setPickupUploading(false);
+    }
+  };
+
   const computeDueEpoch = () => {
     if (durationChoice === '30s') return Date.now() + 30 * 1000;
     if (durationChoice === '1h') return Date.now() + 60 * 60 * 1000;
@@ -294,11 +346,6 @@ export function ItemPage() {
     setActionError('');
     setConflictInfo(null);
 
-    if (requirePhotos && !photo?.file) {
-      setActionError('Take a quick photo of the item before borrowing.');
-      return;
-    }
-
     const due = computeDueEpoch();
     if (!due || Number.isNaN(due) || due <= Date.now() + 15 * 1000) {
       setActionError('Pick a return time at least 15 seconds in the future.');
@@ -310,7 +357,6 @@ export function ItemPage() {
       const form = new FormData();
       form.set('itemId', item.id);
       form.set('expectedReturnAt', String(Math.floor(due)));
-      if (photo?.file) form.set('photo', photo.file, 'out.jpg');
 
       const data = await apiFetch('/api/borrow', {
         method: 'POST',
@@ -689,7 +735,7 @@ export function ItemPage() {
                     {formatDateTime(borrowDone.expectedReturnAt)}
                   </span>
                   {borrowDone.estimatedFee > 0 ? ` · Estimated charge: ₹${borrowDone.estimatedFee} (pay owner directly)` : ''}
-                  . Scan this same sticker again when you bring it back.
+                  . {!borrowDone.hasOutPhoto ? 'Once you pick up the item, take your pickup condition photo below.' : 'Scan this same sticker again when you bring it back.'}
                 </p>
                 <div className="pt-1 flex flex-wrap gap-3">
                   <LumenButton onClick={() => navigate('/me')}>
@@ -759,7 +805,7 @@ export function ItemPage() {
                     <div>
                       <h2 className="text-base font-semibold text-[#0F172A]">Ready to borrow?</h2>
                       <p className="text-sm text-[#475569] mt-1">
-                        Hold this item exclusively for 2 minutes while you choose a return time and take your condition photo. Nobody else can grab it during your hold.
+                        Hold this item exclusively for 2 minutes while you choose a return time and confirm your borrow. Nobody else can grab it during your hold. You&apos;ll take the condition photo after you have the item in hand.
                       </p>
                     </div>
                     {actionError && (
@@ -865,56 +911,11 @@ export function ItemPage() {
                       )}
                     </div>
 
-                    <div>
-                      <p className="text-sm font-semibold text-[#0F172A] mb-2">
-                        Condition photo {requirePhotos ? '(required)' : '(optional)'}
+                    <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 text-xs text-[#475569] flex items-start gap-2.5">
+                      <Camera size={16} className="text-[#059669] shrink-0 mt-0.5" />
+                      <p>
+                        <strong className="text-[#0F172A]">No photo needed yet.</strong> Once you confirm and physically pick up the item, you can take the pickup condition photo right on the next screen.
                       </p>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={handlePhotoSelect}
-                        className="sr-only"
-                      />
-                      {photo ? (
-                        <div className="space-y-2">
-                          <img
-                            src={photo.previewUrl}
-                            alt="Borrow photo preview"
-                            className="w-full max-h-64 object-cover rounded-xl border border-[#E2E8F0]"
-                          />
-                          <div className="flex items-center justify-between text-xs text-[#64748B]">
-                            <span className="font-mono tabular-nums">
-                              Compressed: {Math.round(photo.sizeBytes / 1024)} KB
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => fileInputRef.current?.click()}
-                              className="text-[#0F172A] font-semibold underline underline-offset-4 cursor-pointer"
-                            >
-                              Retake photo
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={compressing}
-                          className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#059669] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
-                        >
-                          {compressing ? (
-                            <Loader2 size={22} className="animate-spin text-[#64748B]" />
-                          ) : (
-                            <Camera size={24} className="text-[#0F172A]" />
-                          )}
-                          <span>{compressing ? 'Compressing photo…' : 'Take photo of item'}</span>
-                          <span className="text-xs text-[#64748B] font-normal">
-                            Resized automatically on your phone
-                          </span>
-                        </button>
-                      )}
                     </div>
 
                     {actionError && (
@@ -923,7 +924,7 @@ export function ItemPage() {
                       </div>
                     )}
 
-                    <LumenButton type="submit" fullWidth disabled={submitting || compressing}>
+                    <LumenButton type="submit" fullWidth disabled={submitting}>
                       {submitting && <Loader2 size={17} className="animate-spin" />}
                       <span>{submitting ? 'Claiming item…' : 'Confirm borrow'}</span>
                     </LumenButton>
@@ -933,16 +934,95 @@ export function ItemPage() {
             )}
 
             {item.status === 'BORROWED' && item.activeLoan?.canReturn && (
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6">
-                <form onSubmit={handleReturn} className="space-y-5">
-                  <div className="flex items-center justify-between text-xs text-[#64748B] pb-3 border-b border-slate-100">
-                    <span>
-                      {item.activeLoan.isMine ? 'Checked out to you' : `Admin return for ${item.activeLoan.borrowerFirstName}`}
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      Due {formatTime(item.activeLoan.expectedReturnAt)}
-                    </span>
+              <div className="space-y-5">
+                {!item.activeLoan.hasOutPhoto ? (
+                  <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 space-y-4">
+                    <div>
+                      <p className="text-sm font-semibold text-[#0F172A]">
+                        Pickup condition photo (once you have the item)
+                      </p>
+                      <p className="text-xs text-[#64748B] mt-0.5">
+                        Now that this item is checked out to you, snap a photo after picking it up so its starting condition is on record.
+                      </p>
+                    </div>
+                    <input
+                      ref={pickupFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePickupPhotoSelect}
+                      className="sr-only"
+                    />
+                    {pickupPhoto ? (
+                      <div className="space-y-3">
+                        <img
+                          src={pickupPhoto.previewUrl}
+                          alt="Pickup condition photo preview"
+                          className="w-full max-h-64 object-cover rounded-xl border border-[#E2E8F0]"
+                        />
+                        <div className="flex items-center justify-between text-xs text-[#64748B]">
+                          <span className="font-mono tabular-nums">
+                            Compressed: {Math.round(pickupPhoto.sizeBytes / 1024)} KB
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => pickupFileInputRef.current?.click()}
+                            className="text-[#0F172A] font-semibold underline underline-offset-4 cursor-pointer"
+                          >
+                            Retake photo
+                          </button>
+                        </div>
+                        <LumenButton
+                          type="button"
+                          fullWidth
+                          disabled={pickupUploading || pickupCompressing}
+                          onClick={handleUploadPickupPhoto}
+                        >
+                          {pickupUploading && <Loader2 size={17} className="animate-spin" />}
+                          <span>{pickupUploading ? 'Saving pickup photo…' : 'Save pickup photo'}</span>
+                        </LumenButton>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => pickupFileInputRef.current?.click()}
+                        disabled={pickupCompressing}
+                        className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#059669] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
+                      >
+                        {pickupCompressing ? (
+                          <Loader2 size={22} className="animate-spin text-[#64748B]" />
+                        ) : (
+                          <Camera size={24} className="text-[#0F172A]" />
+                        )}
+                        <span>{pickupCompressing ? 'Compressing photo…' : 'Take pickup photo'}</span>
+                        <span className="text-xs text-[#64748B] font-normal">
+                          Resized automatically on your phone
+                        </span>
+                      </button>
+                    )}
+                    {pickupError && (
+                      <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+                        {pickupError}
+                      </div>
+                    )}
                   </div>
+                ) : (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-center gap-2 text-xs font-medium text-emerald-900">
+                    <CheckCircle2 size={16} className="text-emerald-700 shrink-0" />
+                    <span>Pickup condition photo is saved on record for comparison when you return this item.</span>
+                  </div>
+                )}
+
+                <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6">
+                  <form onSubmit={handleReturn} className="space-y-5">
+                    <div className="flex items-center justify-between text-xs text-[#64748B] pb-3 border-b border-slate-100">
+                      <span>
+                        {item.activeLoan.isMine ? 'Checked out to you' : `Admin return for ${item.activeLoan.borrowerFirstName}`}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        Due {formatTime(item.activeLoan.expectedReturnAt)}
+                      </span>
+                    </div>
 
                   <div>
                     <p className="text-sm font-semibold text-[#0F172A] mb-2.5">How is the condition?</p>
@@ -1066,6 +1146,7 @@ export function ItemPage() {
                     <span>{submitting ? 'Checking photo…' : 'Return item'}</span>
                   </LumenButton>
                 </form>
+                </div>
               </div>
             )}
 

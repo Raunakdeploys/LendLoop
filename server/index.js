@@ -270,7 +270,7 @@ app.get('/api/items/:id', (req, res) => {
       i.owner_user_id, i.owner_name, i.owner_email, i.owner_phone,
       i.pricing_mode, i.price_amount, i.price_duration_hours, i.qr_data_url,
       i.hold_user_id, i.hold_user_name, i.hold_expires_at,
-      br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee,
+      br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee, br.out_photo_key,
       u.name AS borrower_name
     FROM items i
     LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
@@ -333,6 +333,7 @@ app.get('/api/items/:id', (req, res) => {
             estimatedFee: Number(row.estimated_fee || 0),
             borrowerFirstName: firstName(row.borrower_name),
             isOverdue: row.expected_return_at < now,
+            hasOutPhoto: Boolean(row.out_photo_key),
             isMine,
             canReturn,
           }
@@ -988,13 +989,8 @@ app.post('/api/borrow', requireUser, handleUpload('photo'), (req, res) => {
     expectedReturnAt - now
   );
 
-  if (REQUIRE_PHOTOS && !req.file) {
-    return res.status(400).json({
-      error: 'Please take a photo of the item before borrowing.',
-      code: 'PHOTO_REQUIRED',
-    });
-  }
-
+  // Pickup photo can be uploaded right after borrowing once the borrower has the item in hand
+  // (still accepted optionally here for backwards compatibility).
   const recordId = newId('loan');
   let outPhotoKey = null;
   let outPhotoHash = null;
@@ -1106,6 +1102,76 @@ app.post('/api/borrow', requireUser, handleUpload('photo'), (req, res) => {
       estimatedFee,
       status: 'ACTIVE',
       hasOutPhoto: Boolean(outPhotoKey),
+      outPhotoHash,
+    },
+  });
+});
+
+// Upload the pickup condition photo after borrowing (once the borrower has the item in hand)
+app.post('/api/borrow/:recordId/out-photo', handleUpload('photo'), (req, res) => {
+  const userSession = getUserSession(req);
+  const adminSession = getAdminSession(req);
+  if (!userSession && !adminSession) {
+    return res.status(401).json({ error: 'Please sign in to upload a pickup photo.', code: 'UNAUTHENTICATED' });
+  }
+
+  const recordId = String(req.params.recordId || '').trim();
+  if (!recordId) {
+    return res.status(400).json({ error: 'Invalid loan record ID.', code: 'VALIDATION_ERROR' });
+  }
+  if (!req.file) {
+    return res.status(400).json({ error: 'Please attach a photo of the item.', code: 'PHOTO_REQUIRED' });
+  }
+
+  const record = db.prepare(`
+    SELECT br.id, br.item_id, br.borrower_id, br.status, br.out_photo_key, i.name AS item_name
+    FROM borrow_records br
+    JOIN items i ON i.id = br.item_id
+    WHERE br.id = ?
+  `).get(recordId);
+
+  if (!record) {
+    return res.status(404).json({ error: 'Loan record not found.', code: 'RECORD_NOT_FOUND' });
+  }
+  if (record.status !== 'ACTIVE') {
+    return res.status(409).json({ error: 'This loan is already returned.', code: 'ALREADY_RETURNED' });
+  }
+  const isOwner = Boolean(userSession && record.borrower_id === userSession.user.id);
+  if (!isOwner && !adminSession) {
+    return res.status(403).json({ error: 'Only the borrower or an admin can add the pickup photo.', code: 'FORBIDDEN' });
+  }
+  if (record.out_photo_key) {
+    return res.status(409).json({ error: 'A pickup photo is already saved for this loan.', code: 'OUT_PHOTO_ALREADY_EXISTS' });
+  }
+
+  const outPhotoKey = `borrow/${recordId}/out.jpg`;
+  const outPhotoHash = sha256Hex(req.file.buffer);
+  photoStore.put(outPhotoKey, req.file.buffer, req.file.mimetype);
+
+  const updated = db.prepare(`
+    UPDATE borrow_records
+    SET out_photo_key = ?, out_photo_hash = ?
+    WHERE id = ? AND status = 'ACTIVE' AND out_photo_key IS NULL
+  `).run(outPhotoKey, outPhotoHash, recordId);
+
+  if (updated.changes === 0) {
+    photoStore.delete(outPhotoKey);
+    return res.status(409).json({ error: 'A pickup photo was already saved for this loan.', code: 'OUT_PHOTO_ALREADY_EXISTS' });
+  }
+
+  logActivity({
+    itemId: record.item_id,
+    userId: userSession?.user?.id || record.borrower_id,
+    action: 'PICKUP_PHOTO_ADDED',
+    details: `Pickup condition photo recorded for ${record.item_name}`,
+  });
+  broadcastEvent('wall:refresh', { reason: 'pickup_photo', itemId: record.item_id });
+
+  return res.json({
+    record: {
+      id: recordId,
+      itemId: record.item_id,
+      hasOutPhoto: true,
       outPhotoHash,
     },
   });

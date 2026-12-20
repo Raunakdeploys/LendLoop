@@ -910,7 +910,7 @@ export class DeskRoom extends DurableObject {
       const now = Date.now();
       const code = normalizeCode(itemMatch[1]);
       const rows = this.sql.exec(
-        `SELECT i.*, br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee, u.name AS borrower_name
+        `SELECT i.*, br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee, br.out_photo_key, u.name AS borrower_name
          FROM items i
          LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
          LEFT JOIN users u ON u.id = br.borrower_id
@@ -958,6 +958,7 @@ export class DeskRoom extends DurableObject {
                 estimatedFee: Number(r.estimated_fee || 0),
                 borrowerFirstName: firstName(r.borrower_name),
                 isOverdue: r.expected_return_at < now,
+                hasOutPhoto: Boolean(r.out_photo_key),
                 isMine,
                 canReturn: isMine || Boolean(adminSession),
               }
@@ -1272,8 +1273,6 @@ export class DeskRoom extends DurableObject {
         photoBytes = new Uint8Array(await photo.arrayBuffer());
         photoType = photo.type;
         outPhotoHash = await sha256Hex(photoBytes);
-      } else if (requirePhotos) {
-        return json({ error: 'Photo required to borrow.', code: 'PHOTO_REQUIRED' }, 400);
       }
 
       const recordId = `loan_${now}_${randomHex(4)}`;
@@ -1340,8 +1339,54 @@ export class DeskRoom extends DurableObject {
       }
       this.broadcast('wall:refresh', { reason: 'borrow', itemId });
       return json({
-        record: { id: recordId, itemId, itemName: item.name, borrowedAt: now, expectedReturnAt, estimatedFee, status: 'ACTIVE', outPhotoHash },
+        record: { id: recordId, itemId, itemName: item.name, borrowedAt: now, expectedReturnAt, estimatedFee, status: 'ACTIVE', hasOutPhoto: Boolean(outPhotoKey), outPhotoHash },
       }, 201);
+    }
+
+    // Upload pickup condition photo after borrowing (once borrower has the item in hand)
+    const outPhotoMatch = pathname.match(/^\/api\/borrow\/([^/]+)\/out-photo$/);
+    if (method === 'POST' && outPhotoMatch) {
+      const u = await this.getUserSession(request);
+      const a = await this.getAdminSession(request);
+      if (!u && !a) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
+      const recordId = String(outPhotoMatch[1] || '').trim();
+      const form = await request.formData();
+      const photo = form.get('photo');
+      if (!photo || typeof photo === 'string') {
+        return json({ error: 'Please attach a photo of the item.', code: 'PHOTO_REQUIRED' }, 400);
+      }
+      if (!ALLOWED_MIME.has(photo.type) || photo.size > MAX_PHOTO_BYTES) {
+        return json({ error: 'Photo must be JPEG/PNG/WebP under 3MB.', code: 'INVALID_PHOTO' }, 400);
+      }
+      const rec = this.sql.exec(
+        `SELECT br.id, br.item_id, br.borrower_id, br.status, br.out_photo_key, i.name AS item_name
+         FROM borrow_records br JOIN items i ON i.id = br.item_id WHERE br.id = ?`,
+        recordId
+      ).toArray()[0];
+      if (!rec) return json({ error: 'Loan not found.', code: 'RECORD_NOT_FOUND' }, 404);
+      if (rec.status !== 'ACTIVE') return json({ error: 'This loan is already returned.', code: 'ALREADY_RETURNED' }, 409);
+      const isOwner = Boolean(u && u.user.id === rec.borrower_id);
+      if (!isOwner && !a) return json({ error: 'Only borrower or admin can add the pickup photo.', code: 'FORBIDDEN' }, 403);
+      if (rec.out_photo_key) {
+        return json({ error: 'A pickup photo is already saved for this loan.', code: 'OUT_PHOTO_ALREADY_EXISTS' }, 409);
+      }
+      const photoBytes = new Uint8Array(await photo.arrayBuffer());
+      const outPhotoHash = await sha256Hex(photoBytes);
+      const outPhotoKey = `borrow/${recordId}/out.jpg`;
+      const now = Date.now();
+      this.sql.exec('INSERT INTO photos (key, content_type, data, created_at) VALUES (?, ?, ?, ?)',
+        outPhotoKey, photo.type, photoBytes, now);
+      const updated = this.sql.exec(
+        `UPDATE borrow_records SET out_photo_key = ?, out_photo_hash = ? WHERE id = ? AND status = 'ACTIVE' AND out_photo_key IS NULL`,
+        outPhotoKey, outPhotoHash, recordId
+      );
+      if (updated.rowsWritten === 0) {
+        this.sql.exec('DELETE FROM photos WHERE key = ?', outPhotoKey);
+        return json({ error: 'A pickup photo was already saved for this loan.', code: 'OUT_PHOTO_ALREADY_EXISTS' }, 409);
+      }
+      this.log('PICKUP_PHOTO_ADDED', `Pickup condition photo recorded for ${rec.item_name}`, rec.item_id, u?.user?.id || rec.borrower_id);
+      this.broadcast('wall:refresh', { reason: 'pickup_photo', itemId: rec.item_id });
+      return json({ record: { id: recordId, itemId: rec.item_id, hasOutPhoto: true, outPhotoHash } });
     }
 
     // Escalate-Only Return with real Cloudflare edge Colo + cf-ray signed into SHA-256 receipt
