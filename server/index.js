@@ -42,6 +42,7 @@ import { inspectReturn, transcribeVoiceNote } from './ai.js';
 import { startOverdueCron } from './cron.js';
 import { addEventClient, broadcastEvent } from './events.js';
 import { scheduleNextAlarm, getNextAlarmTime } from './alarms.js';
+import { createLendRouter } from './lend.js';
 
 initSchema();
 startOverdueCron();
@@ -1922,6 +1923,9 @@ app.delete('/api/admin/test-users', requireAdmin, (req, res) => {
   broadcastEvent('wall:refresh', { reason: 'cleanup' });
   res.json({ ok: true, deleted: users.length });
 });
+
+// Peer-to-peer lending routes (additive)
+app.use('/api/lend', createLendRouter());
 
 // Return 404 JSON for unknown API routes
 app.use('/api', (_req, res) => {

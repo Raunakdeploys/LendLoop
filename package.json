@@ -11,6 +11,7 @@
     "clean": "rm -rf dist",
     "lint": "node scripts/check-syntax.mjs",
     "test:race": "node scripts/race-test.mjs",
+    "test:lend": "node scripts/lend-flow-test.mjs",
     "cf:auth": "cf auth login",
     "cf:preflight": "node scripts/cf-preflight.mjs",
     "cf:build": "npm run build && cf build",

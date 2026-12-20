@@ -16,3 +16,15 @@
   - `@tailwindcss/cli`: Compiles Tailwind CSS v4 without Vite.
 - **Admin key security**: Cloudflare strictly requires `ADMIN_KEY` as a Worker secret (`503` until configured); local preview supports `ADMIN_KEY` env var or one-time salted `scrypt` setup stored in `app_config`.
 - **Zero fake data**: Seeded only 8 real equipment items (`CHR65W`, `PWB20K`, `HDM4KA`, `MSE01B`, `EXT6SK`, `HUB7IN`, `CBL2MB`, `STDALU`). No fake borrowers or transactions.
+- **Peer-to-peer lending (additive only)**: Added `migrations/0002_lending.sql`, `server/lend.js`, `cloudflare/lend.js`, `scripts/lend-flow-test.mjs`, `src/lib/lendUtils.js`, `src/components/LendAuthGate.jsx`, `src/components/LendPhoto.jsx`, `src/components/LendTimeline.jsx`, `src/pages/LendLenderPage.jsx`, `src/pages/LendReceiverPage.jsx`, and `docs/LENDING.md` without modifying existing tables, auth, APIs, or UI screens.
+- **Allowed existing-file registrations**:
+  - `server/index.js`: imported `createLendRouter` and mounted `app.use('/api/lend', createLendRouter())` before `/api` 404 handler.
+  - `cloudflare/worker.js`: imported `initLendSchema`, `lendHousekeeping`, `handleLendRequest`; called `initLendSchema(this.sql)` in `initSchema()`; called `lendHousekeeping(...)` in `alarm()`; routed `/api/lend*` in `DeskRoom.fetch()`; added minimal `scheduled()` hook.
+  - `src/App.jsx`: imported and registered `/lend/lender` and `/lend/receiver` routes.
+  - `package.json`: added `"test:lend": "node scripts/lend-flow-test.mjs"`.
+  - `.env.example`: updated placeholders in initial migration step (`GEMINI_API_KEY`, `APP_URL`, `DB_PATH`, `PORT`).
+- **Dual-runtime parity (Node.js SQLite + Cloudflare DO SQLite)**: Repo uses embedded SQLite in both `server/db.js` (Node 22 `node:sqlite`) and `cloudflare/worker.js` (Durable Object SQLite) rather than D1; `migrations/0002_lending.sql` is provided for standard SQL migration tooling and mirrored idempotently inside `initLendSchema()` in both runtimes.
+- **Listing photo storage**: Stored optional listing, pickup, and return photos inside the existing `photos` table (`lend/item/:id/photo`, `lend/pickup/:reqId/photo`, `lend/return/:reqId/photo`) via existing `PhotoStore`, keeping `item_owners` strictly to the specified columns.
+- **Location retention & rate limit**: Server enforces ≥15s spacing (client throttles to 20s), retains latest + last 50 points (`LIMIT 51`), and deletes all rows for a loan immediately upon `RETURNED`.
+- **TODO(verify)**: Add `"triggers": { "crons": ["* * * * *"] }` to `wrangler.jsonc` only if periodic Cloudflare Cron housekeeping is desired beyond request-time `lendHousekeeping()` and Durable Object `alarm()`.
+- **Landing links omitted**: Left `LandingPage.jsx` untouched to honor zero markup edits on existing screens; peer lending URLs are `/lend/lender` and `/lend/receiver`.

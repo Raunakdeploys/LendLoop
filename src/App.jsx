@@ -11,6 +11,8 @@ import { AdminItemsPage } from './pages/AdminItemsPage.jsx';
 import { AdminStickersPage } from './pages/AdminStickersPage.jsx';
 import { AdminItemHistoryPage } from './pages/AdminItemHistoryPage.jsx';
 import { AdminReviewPage } from './pages/AdminReviewPage.jsx';
+import { LendLenderPage } from './pages/LendLenderPage.jsx';
+import { LendReceiverPage } from './pages/LendReceiverPage.jsx';
 
 export default function App() {
   return (
@@ -27,6 +29,8 @@ export default function App() {
           <Route path="/admin/stickers" element={<AdminStickersPage />} />
           <Route path="/admin/item/:id" element={<AdminItemHistoryPage />} />
           <Route path="/admin/review" element={<AdminReviewPage />} />
+          <Route path="/lend/lender" element={<LendLenderPage />} />
+          <Route path="/lend/receiver" element={<LendReceiverPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

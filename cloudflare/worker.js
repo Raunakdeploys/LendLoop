@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import QRCode from 'qrcode';
+import { initLendSchema, lendHousekeeping, handleLendRequest } from './lend.js';
 
 // LENDLOOP — Production Pure-JavaScript Cloudflare Worker + SQLite Durable Object
 // Verified Workers AI model IDs & schemas (zero Vite, zero TypeScript, zero mocks):
@@ -390,6 +391,7 @@ export class DeskRoom extends DurableObject {
         );
       }
     }
+    initLendSchema(this.sql);
   }
 
   log(action, details, itemId = null, userId = null) {
@@ -469,6 +471,7 @@ export class DeskRoom extends DurableObject {
       this.broadcast('overdue', { itemId: r.item_id, recordId: r.id });
     }
     if (due.length > 0) this.broadcast('wall:refresh', { reason: 'alarm' });
+    lendHousekeeping(this.sql, now, (t, p) => this.broadcast(t, p));
     await this.scheduleNextAlarm();
   }
 
@@ -664,6 +667,11 @@ export class DeskRoom extends DurableObject {
     }
 
     try {
+    // Peer-to-peer lending routes (additive)
+    if (pathname.startsWith('/api/lend')) {
+      return await handleLendRequest(this, request, url);
+    }
+
     // Health (declares liveTransport: 'ws' so React connects straight to DO WebSocket Hibernation)
     if (method === 'GET' && pathname === '/api/health') {
       const count = this.sql.exec('SELECT COUNT(*) AS c FROM items').one().c;
@@ -1815,5 +1823,10 @@ export default {
       return env.DESK_ROOM.get(id).fetch(forwarded);
     }
     return env.ASSETS.fetch(request);
+  },
+  // TODO(verify): add "triggers": { "crons": ["* * * * *"] } in wrangler.jsonc if scheduled housekeeping cron is desired.
+  async scheduled(_controller, env, ctx) {
+    const id = env.DESK_ROOM.idFromName('main-desk');
+    ctx.waitUntil(env.DESK_ROOM.get(id).fetch(new Request('https://internal/api/lend/browse')));
   },
 };
