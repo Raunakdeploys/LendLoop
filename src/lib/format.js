@@ -41,6 +41,18 @@ export function formatHoldCountdown(expiresAt, nowMs = Date.now()) {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
+export function formatWaitDuration(startedAtMs, nowMs = Date.now()) {
+  if (!startedAtMs) return '0:00';
+  const totalSec = Math.max(0, Math.floor((nowMs - startedAtMs) / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hours > 0) {
+    return `${hours}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export function statusLabel(status, isOverdue = false, isHeld = false) {
   if (status === 'BORROWED' && isOverdue) return 'Overdue';
   if (status === 'BORROWED') return 'Borrowed';

@@ -314,7 +314,11 @@ export class DeskRoom extends DurableObject {
         overdue_flagged_at INTEGER,
         estimated_fee INTEGER NOT NULL DEFAULT 0,
         handover_confirmed_at INTEGER,
-        handover_confirmed_by TEXT
+        handover_confirmed_by TEXT,
+        return_requested_at INTEGER,
+        return_confirmed_at INTEGER,
+        return_confirmed_by TEXT,
+        return_rejected_reason TEXT
       );
 
       CREATE UNIQUE INDEX IF NOT EXISTS uq_one_active_borrow
@@ -371,6 +375,10 @@ export class DeskRoom extends DurableObject {
       ['estimated_fee', 'INTEGER NOT NULL DEFAULT 0'],
       ['handover_confirmed_at', 'INTEGER'],
       ['handover_confirmed_by', 'TEXT'],
+      ['return_requested_at', 'INTEGER'],
+      ['return_confirmed_at', 'INTEGER'],
+      ['return_confirmed_by', 'TEXT'],
+      ['return_rejected_reason', 'TEXT'],
     ]);
 
     // Seed real equipment items only (zero fake borrowers or fake loans)
@@ -918,7 +926,10 @@ export class DeskRoom extends DurableObject {
       const code = normalizeCode(itemMatch[1]);
       const rows = this.sql.exec(
         `SELECT i.*, br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee,
-                br.out_photo_key, br.handover_confirmed_at, u.name AS borrower_name
+                br.out_photo_key, br.in_photo_key, br.handover_confirmed_at,
+                br.return_requested_at, br.return_confirmed_at, br.return_rejected_reason,
+                br.return_condition, br.return_note, br.was_late, br.ai_status, br.ai_verdict, br.flag,
+                u.name AS borrower_name
          FROM items i
          LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
          LEFT JOIN users u ON u.id = br.borrower_id
@@ -967,9 +978,19 @@ export class DeskRoom extends DurableObject {
                 borrowerFirstName: firstName(r.borrower_name),
                 isOverdue: r.expected_return_at < now,
                 hasOutPhoto: Boolean(r.out_photo_key),
+                hasInPhoto: Boolean(r.in_photo_key),
                 handoverConfirmed: !r.owner_user_id || Boolean(r.handover_confirmed_at),
                 handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
                 needsHandoverApproval: Boolean(r.owner_user_id && !r.handover_confirmed_at),
+                needsReturnApproval: Boolean(r.owner_user_id && r.return_requested_at && !r.return_confirmed_at),
+                returnRequestedAt: r.return_requested_at ? Number(r.return_requested_at) : null,
+                returnRejectedReason: (isMine || isOwner || adminSession) ? (r.return_rejected_reason || null) : null,
+                returnCondition: (isMine || isOwner || adminSession) ? (r.return_condition || null) : null,
+                returnNote: (isMine || isOwner || adminSession) ? (r.return_note || null) : null,
+                wasLate: r.was_late !== null && r.was_late !== undefined ? Boolean(r.was_late) : r.expected_return_at < now,
+                aiStatus: (isMine || isOwner || adminSession) ? (r.ai_status || null) : null,
+                aiVerdict: (isMine || isOwner || adminSession) && r.ai_verdict ? JSON.parse(r.ai_verdict) : null,
+                flag: (isMine || isOwner || adminSession) ? (r.flag || null) : null,
                 isOwner,
                 isMine,
                 canReturn: isMine || Boolean(adminSession),
@@ -1147,7 +1168,7 @@ export class DeskRoom extends DurableObject {
          JOIN items i ON i.id = br.item_id
          JOIN users u ON u.id = br.borrower_id
          WHERE i.owner_user_id = ? AND br.status = 'ACTIVE'
-         ORDER BY (CASE WHEN br.handover_confirmed_at IS NULL THEN 0 ELSE 1 END) ASC, br.borrowed_at DESC`,
+         ORDER BY (CASE WHEN br.return_requested_at IS NOT NULL THEN 0 WHEN br.handover_confirmed_at IS NULL THEN 1 ELSE 2 END) ASC, br.borrowed_at DESC`,
         s.user.id
       ).toArray();
       const history = this.sql.exec(
@@ -1161,29 +1182,45 @@ export class DeskRoom extends DurableObject {
          FROM items i WHERE i.owner_user_id = ? ORDER BY i.created_at DESC`,
         s.user.id
       ).toArray();
+      const mappedLentLoans = lentLoans.map((r) => ({
+        id: r.id, itemId: r.item_id, itemName: r.item_name, itemCategory: r.item_category,
+        itemLocation: r.item_location, borrowerFirstName: firstName(r.borrower_name),
+        borrowedAt: r.borrowed_at, expectedReturnAt: r.expected_return_at,
+        estimatedFee: Number(r.estimated_fee || 0),
+        isOverdue: r.expected_return_at < Date.now(),
+        hasOutPhoto: Boolean(r.out_photo_key),
+        hasInPhoto: Boolean(r.in_photo_key),
+        handoverConfirmed: Boolean(r.handover_confirmed_at),
+        handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
+        needsHandoverApproval: !r.handover_confirmed_at,
+        needsReturnApproval: Boolean(r.return_requested_at && !r.return_confirmed_at),
+        returnRequestedAt: r.return_requested_at ? Number(r.return_requested_at) : null,
+        returnRejectedReason: r.return_rejected_reason || null,
+        returnCondition: r.return_condition || null,
+        returnNote: r.return_note || null,
+        wasLate: Boolean(r.was_late),
+        aiStatus: r.ai_status || null,
+        aiVerdict: r.ai_verdict ? JSON.parse(r.ai_verdict) : null,
+        flag: r.flag || null,
+      }));
       return json({
         user: { ...s.user, firstName: firstName(s.user.name) },
         loopScore: this.computeLoopScore(s.user.id),
+        pendingApprovalCount: mappedLentLoans.filter((l) => l.needsHandoverApproval || l.needsReturnApproval).length,
         activeLoans: active.map((r) => ({
           id: r.id, itemId: r.item_id, itemName: r.item_name, itemCategory: r.item_category,
           itemLocation: r.item_location, borrowedAt: r.borrowed_at, expectedReturnAt: r.expected_return_at,
           estimatedFee: Number(r.estimated_fee || 0),
           isOverdue: r.expected_return_at < Date.now(), hasOutPhoto: Boolean(r.out_photo_key),
+          hasInPhoto: Boolean(r.in_photo_key),
           ownerFirstName: r.owner_name ? firstName(r.owner_name) : null,
           handoverConfirmed: !r.owner_user_id || Boolean(r.handover_confirmed_at),
           needsHandoverApproval: Boolean(r.owner_user_id && !r.handover_confirmed_at),
+          needsReturnApproval: Boolean(r.owner_user_id && r.return_requested_at && !r.return_confirmed_at),
+          returnRequestedAt: r.return_requested_at ? Number(r.return_requested_at) : null,
+          returnRejectedReason: r.return_rejected_reason || null,
         })),
-        lentLoans: lentLoans.map((r) => ({
-          id: r.id, itemId: r.item_id, itemName: r.item_name, itemCategory: r.item_category,
-          itemLocation: r.item_location, borrowerFirstName: firstName(r.borrower_name),
-          borrowedAt: r.borrowed_at, expectedReturnAt: r.expected_return_at,
-          estimatedFee: Number(r.estimated_fee || 0),
-          isOverdue: r.expected_return_at < Date.now(),
-          hasOutPhoto: Boolean(r.out_photo_key),
-          handoverConfirmed: Boolean(r.handover_confirmed_at),
-          handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
-          needsHandoverApproval: !r.handover_confirmed_at,
-        })),
+        lentLoans: mappedLentLoans,
         history: history.map((r) => ({
           id: r.id, itemId: r.item_id, itemName: r.item_name, itemCategory: r.item_category,
           borrowedAt: r.borrowed_at, expectedReturnAt: r.expected_return_at, returnedAt: r.returned_at,
@@ -1520,7 +1557,8 @@ export class DeskRoom extends DurableObject {
         return json({ error: 'Valid recordId and condition required.', code: 'VALIDATION_ERROR' }, 400);
       }
       const rec = this.sql.exec(
-        `SELECT br.*, i.name AS item_name FROM borrow_records br JOIN items i ON i.id = br.item_id WHERE br.id = ?`,
+        `SELECT br.*, i.name AS item_name, i.owner_user_id, i.owner_name
+         FROM borrow_records br JOIN items i ON i.id = br.item_id WHERE br.id = ?`,
         recordId
       ).toArray()[0];
       if (!rec) return json({ error: 'Loan not found.', code: 'RECORD_NOT_FOUND' }, 404);
@@ -1542,7 +1580,7 @@ export class DeskRoom extends DurableObject {
         photoMime = photo.type;
         inPhotoHash = await sha256Hex(photoBytes);
         inPhotoKey = `return/${recordId}/in.jpg`;
-        this.sql.exec('INSERT INTO photos (key, content_type, data, created_at) VALUES (?, ?, ?, ?)',
+        this.sql.exec('INSERT OR REPLACE INTO photos (key, content_type, data, created_at) VALUES (?, ?, ?, ?)',
           inPhotoKey, photoMime, photoBytes, now);
       } else if (requirePhotos) {
         return json({ error: 'Return photo required.', code: 'PHOTO_REQUIRED' }, 400);
@@ -1580,6 +1618,33 @@ export class DeskRoom extends DurableObject {
         flag = 'PHOTO_MISMATCH';
       }
 
+      // Peer-listed items require lender approval before finalizing return
+      if (rec.owner_user_id && !a) {
+        this.sql.exec(
+          `UPDATE borrow_records
+           SET return_requested_at = ?, was_late = ?, return_condition = ?, return_note = ?,
+               in_photo_key = ?, in_photo_hash = ?, return_rejected_reason = NULL,
+               ai_status = ?, ai_verdict = ?, flag = ?, caused_maintenance = ?
+           WHERE id = ? AND status = 'ACTIVE'`,
+          now, wasLate, condition, note, inPhotoKey, inPhotoHash,
+          aiRes.aiStatus, aiRes.verdict ? JSON.stringify(aiRes.verdict) : null, flag, causedMaint, recordId
+        );
+        this.log('RETURN_REQUESTED', `${rec.item_name} return submitted (${condition}) — waiting for lender approval`, rec.item_id, rec.borrower_id);
+        this.broadcast('wall:refresh', { reason: 'return_requested', itemId: rec.item_id, ownerUserId: rec.owner_user_id });
+        return json({
+          pendingApproval: true,
+          itemStatus: 'BORROWED',
+          record: {
+            id: recordId, itemId: rec.item_id, itemName: rec.item_name,
+            ownerFirstName: rec.owner_name ? firstName(rec.owner_name) : null,
+            returnRequestedAt: now, needsReturnApproval: true,
+            wasLate: Boolean(wasLate), returnCondition: condition, returnNote: note,
+            aiStatus: aiRes.aiStatus, aiVerdict: aiRes.verdict, flag,
+            outPhotoHash: rec.out_photo_hash || null, inPhotoHash,
+          },
+        });
+      }
+
       // Sign the real edge PoP (request.cf.colo) and cf-ray into the receipt hash
       const receiptHash = await sha256Hex(
         [
@@ -1596,11 +1661,12 @@ export class DeskRoom extends DurableObject {
 
       const updated = this.sql.exec(
         `UPDATE borrow_records
-         SET status = 'RETURNED', returned_at = ?, was_late = ?, return_condition = ?, return_note = ?,
+         SET status = 'RETURNED', returned_at = ?, return_confirmed_at = ?, return_confirmed_by = ?,
+             was_late = ?, return_condition = ?, return_note = ?,
              in_photo_key = ?, in_photo_hash = ?, receipt_hash = ?, edge_colo = ?, cf_ray = ?,
              ai_status = ?, ai_verdict = ?, flag = ?, caused_maintenance = ?
          WHERE id = ? AND status = 'ACTIVE'`,
-        now, wasLate, condition, note, inPhotoKey, inPhotoHash, receiptHash,
+        now, now, a ? 'ADMIN' : 'DESK', wasLate, condition, note, inPhotoKey, inPhotoHash, receiptHash,
         edge.edgeColo, edge.cfRay, aiRes.aiStatus,
         aiRes.verdict ? JSON.stringify(aiRes.verdict) : null, flag, causedMaint, recordId
       );
@@ -1619,6 +1685,7 @@ export class DeskRoom extends DurableObject {
       this.broadcast('wall:refresh', { reason: 'return', itemId: rec.item_id, nextItemStatus: nextStatus });
 
       return json({
+        pendingApproval: false,
         record: {
           id: recordId, itemId: rec.item_id, itemName: rec.item_name, returnedAt: now,
           wasLate: Boolean(wasLate), returnCondition: condition, returnNote: note,
@@ -1630,6 +1697,100 @@ export class DeskRoom extends DurableObject {
         maintenanceReason: reason,
         loopScore: this.computeLoopScore(rec.borrower_id),
       });
+    }
+
+    // Lender approves pending return
+    const confirmReturnMatch = pathname.match(/^\/api\/borrow\/([^/]+)\/confirm-return$/);
+    if (method === 'POST' && confirmReturnMatch) {
+      const u = await this.getUserSession(request);
+      const a = await this.getAdminSession(request);
+      if (!u && !a) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
+      const body = await request.json().catch(() => ({}));
+      if (!body.confirmed) {
+        return json({ error: 'Please tick the confirmation checkbox before approving return.', code: 'CONFIRMATION_REQUIRED' }, 400);
+      }
+      const recordId = String(confirmReturnMatch[1] || '').trim();
+      const rec = this.sql.exec(
+        `SELECT br.*, i.name AS item_name, i.owner_user_id, u.name AS borrower_name
+         FROM borrow_records br JOIN items i ON i.id = br.item_id
+         LEFT JOIN users u ON u.id = br.borrower_id WHERE br.id = ?`,
+        recordId
+      ).toArray()[0];
+      if (!rec) return json({ error: 'Loan not found.', code: 'RECORD_NOT_FOUND' }, 404);
+      if (rec.status !== 'ACTIVE') return json({ error: 'Already finalized.', code: 'ALREADY_RETURNED' }, 409);
+      if (!rec.return_requested_at) return json({ error: 'No pending return request yet.', code: 'RETURN_NOT_REQUESTED' }, 409);
+      const isItemOwner = Boolean(u && rec.owner_user_id && rec.owner_user_id === u.user.id);
+      if (!isItemOwner && !a) return json({ error: 'Only the item lender can approve this return.', code: 'FORBIDDEN' }, 403);
+      const now = Date.now();
+      const verdict = rec.ai_verdict ? JSON.parse(rec.ai_verdict) : null;
+      const vision = verdict?.vision;
+      const noteCheck = verdict?.note;
+      const condition = rec.return_condition || 'OK';
+      let nextStatus = 'AVAILABLE';
+      let reason = null;
+      let flag = rec.flag || null;
+      let causedMaint = Number(rec.caused_maintenance || 0);
+      if (condition === 'DAMAGED') {
+        nextStatus = 'MAINTENANCE'; reason = rec.return_note || 'Reported damaged on return'; flag = flag || 'DAMAGED_REPORTED'; causedMaint = 1;
+      } else if (vision?.damaged && vision.confidence >= 0.75) {
+        nextStatus = 'MAINTENANCE'; reason = `AI check: ${vision.observation}`; flag = flag || 'AI_DAMAGE'; causedMaint = 1;
+      } else if (noteCheck?.severity === 'major') {
+        nextStatus = 'MAINTENANCE'; reason = `Note flagged major (${noteCheck.category})`; flag = flag || 'NOTE_MAJOR'; causedMaint = 1;
+      }
+      const receiptHash = await sha256Hex([recordId, rec.item_id, rec.out_photo_hash || 'no-out', rec.in_photo_hash || 'no-in', condition, String(now), edge.edgeColo || '', edge.cfRay || ''].join('|'));
+      const upd = this.sql.exec(
+        `UPDATE borrow_records
+         SET status = 'RETURNED', returned_at = ?, return_confirmed_at = ?, return_confirmed_by = ?,
+             receipt_hash = ?, edge_colo = ?, cf_ray = ?, flag = ?, caused_maintenance = ?
+         WHERE id = ? AND status = 'ACTIVE' AND return_requested_at IS NOT NULL`,
+        now, now, u ? u.user.id : 'ADMIN', receiptHash, edge.edgeColo, edge.cfRay, flag, causedMaint, recordId
+      );
+      if (upd.rowsWritten === 0) return json({ error: 'Return status changed.', code: 'RETURN_CONFLICT' }, 409);
+      this.sql.exec('UPDATE items SET status = ?, maintenance_reason = ?, updated_at = ? WHERE id = ?', nextStatus, reason, now, rec.item_id);
+      this.log('RETURN_CONFIRMED', `Lender approved return of ${rec.item_name} (${condition})`, rec.item_id, u?.user?.id || rec.borrower_id);
+      await this.scheduleNextAlarm();
+      this.broadcast('wall:refresh', { reason: 'return_confirmed', itemId: rec.item_id, nextItemStatus: nextStatus });
+      return json({
+        record: { id: recordId, itemId: rec.item_id, itemName: rec.item_name, returnedAt: now, returnConfirmedAt: now, wasLate: Boolean(rec.was_late), returnCondition: condition, returnNote: rec.return_note || null, flag, causedMaintenance: Boolean(causedMaint), outPhotoHash: rec.out_photo_hash || null, inPhotoHash: rec.in_photo_hash || null, receiptHash },
+        itemStatus: nextStatus, maintenanceReason: reason, loopScore: this.computeLoopScore(rec.borrower_id),
+      });
+    }
+
+    // Lender rejects/disputes pending return
+    const rejectReturnMatch = pathname.match(/^\/api\/borrow\/([^/]+)\/reject-return$/);
+    if (method === 'POST' && rejectReturnMatch) {
+      const u = await this.getUserSession(request);
+      const a = await this.getAdminSession(request);
+      if (!u && !a) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
+      const body = await request.json().catch(() => ({}));
+      const reason = String(body.reason || '').trim().slice(0, 300) || 'Condition not approved yet — please check with the lender and resubmit return.';
+      const holdForMaintenance = Boolean(body.holdForMaintenance);
+      const recordId = String(rejectReturnMatch[1] || '').trim();
+      const rec = this.sql.exec(
+        `SELECT br.*, i.name AS item_name, i.owner_user_id FROM borrow_records br JOIN items i ON i.id = br.item_id WHERE br.id = ?`,
+        recordId
+      ).toArray()[0];
+      if (!rec) return json({ error: 'Loan not found.', code: 'RECORD_NOT_FOUND' }, 404);
+      if (rec.status !== 'ACTIVE') return json({ error: 'Loan is no longer active.', code: 'NOT_ACTIVE' }, 409);
+      const isItemOwner = Boolean(u && rec.owner_user_id && rec.owner_user_id === u.user.id);
+      if (!isItemOwner && !a) return json({ error: 'Forbidden.', code: 'FORBIDDEN' }, 403);
+      const now = Date.now();
+      if (holdForMaintenance) {
+        const receiptHash = await sha256Hex([recordId, rec.item_id, rec.out_photo_hash || 'no-out', rec.in_photo_hash || 'no-in', 'DAMAGED', String(now), edge.edgeColo || '', edge.cfRay || ''].join('|'));
+        this.sql.exec(
+          `UPDATE borrow_records SET status = 'RETURNED', returned_at = ?, return_confirmed_at = ?, return_confirmed_by = ?, return_condition = 'DAMAGED', return_rejected_reason = ?, flag = 'LENDER_DISPUTE', caused_maintenance = 1, receipt_hash = ? WHERE id = ? AND status = 'ACTIVE'`,
+          now, now, u ? u.user.id : 'ADMIN', reason, receiptHash, recordId
+        );
+        this.sql.exec("UPDATE items SET status = 'MAINTENANCE', maintenance_reason = ?, updated_at = ? WHERE id = ?", reason, now, rec.item_id);
+        this.log('MAINTENANCE', `Lender disputed return of ${rec.item_name}: ${reason}`, rec.item_id, u?.user?.id || rec.borrower_id);
+        await this.scheduleNextAlarm();
+        this.broadcast('wall:refresh', { reason: 'return_disputed', itemId: rec.item_id, nextItemStatus: 'MAINTENANCE' });
+        return json({ ok: true, itemStatus: 'MAINTENANCE', reason });
+      }
+      this.sql.exec('UPDATE borrow_records SET return_requested_at = NULL, return_rejected_reason = ? WHERE id = ? AND status = \'ACTIVE\'', reason, recordId);
+      this.log('RETURN_REJECTED', `Lender rejected return request for ${rec.item_name}: ${reason}`, rec.item_id, u?.user?.id || rec.borrower_id);
+      this.broadcast('wall:refresh', { reason: 'return_rejected', itemId: rec.item_id });
+      return json({ ok: true, itemStatus: 'BORROWED', reason });
     }
 
     // Authorized photos

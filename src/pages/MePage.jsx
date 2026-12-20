@@ -7,7 +7,7 @@ import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { SecurePhoto } from '../components/SecurePhoto.jsx';
 import { apiFetch } from '../lib/api.js';
 import { subscribeLiveEvents } from '../lib/live.js';
-import { conditionLabel, formatDateTime, formatPriceLabel, formatRelative, statusLabel } from '../lib/format.js';
+import { conditionLabel, formatDateTime, formatPriceLabel, formatRelative, formatWaitDuration, statusLabel } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function MePage() {
@@ -18,8 +18,13 @@ export function MePage() {
   const [qrItem, setQrItem] = useState(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [tickedIds, setTickedIds] = useState({});
+  const [returnTickedIds, setReturnTickedIds] = useState({});
+  const [rejectOpenId, setRejectOpenId] = useState(null);
+  const [rejectReasonById, setRejectReasonById] = useState({});
+  const [rejectHoldById, setRejectHoldById] = useState({});
   const [actionBusyId, setActionBusyId] = useState(null);
   const [lenderError, setLenderError] = useState('');
+  const [now, setNow] = useState(() => Date.now());
 
   // Login form state
   const [studentId, setStudentId] = useState('');
@@ -54,6 +59,17 @@ export function MePage() {
     return () => unsubscribe();
   }, [user, loadMe]);
 
+  const hasAnyWaitlist = Boolean(
+    data?.lentLoans?.some((l) => l.needsReturnApproval) ||
+    data?.activeLoans?.some((l) => l.needsReturnApproval)
+  );
+  useEffect(() => {
+    if (!hasAnyWaitlist) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [hasAnyWaitlist]);
+
   const handleConfirmHandover = async (loanId) => {
     if (!tickedIds[loanId]) {
       setLenderError('Please tick the confirmation box before approving.');
@@ -84,6 +100,53 @@ export function MePage() {
         method: 'POST',
         auth: 'user',
       });
+      await loadMe();
+    } catch (err) {
+      setLenderError(err.message);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleConfirmReturn = async (loanId) => {
+    if (!returnTickedIds[loanId]) {
+      setLenderError('Please tick the condition confirmation box before approving return.');
+      return;
+    }
+    setLenderError('');
+    setActionBusyId(`confirm-return-${loanId}`);
+    try {
+      await apiFetch(`/api/borrow/${encodeURIComponent(loanId)}/confirm-return`, {
+        method: 'POST',
+        auth: 'user',
+        body: { confirmed: true },
+      });
+      setReturnTickedIds((prev) => ({ ...prev, [loanId]: false }));
+      setRejectOpenId((prev) => (prev === loanId ? null : prev));
+      await loadMe();
+    } catch (err) {
+      setLenderError(err.message);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleRejectReturn = async (loanId) => {
+    setLenderError('');
+    setActionBusyId(`reject-return-${loanId}`);
+    try {
+      await apiFetch(`/api/borrow/${encodeURIComponent(loanId)}/reject-return`, {
+        method: 'POST',
+        auth: 'user',
+        body: {
+          reason: (rejectReasonById[loanId] || '').trim() || undefined,
+          holdForMaintenance: Boolean(rejectHoldById[loanId]),
+        },
+      });
+      setReturnTickedIds((prev) => ({ ...prev, [loanId]: false }));
+      setRejectOpenId(null);
+      setRejectReasonById((prev) => ({ ...prev, [loanId]: '' }));
+      setRejectHoldById((prev) => ({ ...prev, [loanId]: false }));
       await loadMe();
     } catch (err) {
       setLenderError(err.message);
@@ -209,11 +272,11 @@ export function MePage() {
           </div>
         </div>
 
-        {/* Lender handover approvals & active lent items */}
+        {/* Lender return approvals, handover approvals & active lent items */}
         {data?.lentLoans?.length > 0 && (
           <section className="space-y-4">
             <h2 className="text-xl font-bold text-[#0F172A]">
-              Handover approvals &amp; lent items ({data.lentLoans.length})
+              Pending approvals &amp; lent items ({data.lentLoans.length})
             </h2>
             {lenderError && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
@@ -225,15 +288,23 @@ export function MePage() {
                 <div
                   key={loan.id}
                   className={`bg-white rounded-xl p-5 space-y-4 border ${
-                    loan.needsHandoverApproval ? 'border-2 border-amber-300' : 'border-emerald-200'
+                    loan.needsReturnApproval
+                      ? 'border-2 border-amber-400'
+                      : loan.needsHandoverApproval
+                      ? 'border-2 border-amber-300'
+                      : 'border-emerald-200'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className={`text-xs font-semibold uppercase tracking-wider ${
-                        loan.needsHandoverApproval ? 'text-amber-800' : 'text-emerald-800'
+                        loan.needsReturnApproval || loan.needsHandoverApproval ? 'text-amber-800' : 'text-emerald-800'
                       }`}>
-                        {loan.needsHandoverApproval ? 'Approval required — tick to confirm handover' : 'Handover confirmed'}
+                        {loan.needsReturnApproval
+                          ? 'Return approval required — check condition & tick to confirm'
+                          : loan.needsHandoverApproval
+                          ? 'Approval required — tick to confirm handover'
+                          : 'Handover confirmed'}
                       </p>
                       <h3 className="text-base font-bold text-[#0F172A] mt-0.5">
                         {loan.itemName} <span className="font-mono text-xs text-[#64748B]">({loan.itemId})</span>
@@ -243,73 +314,195 @@ export function MePage() {
                         {loan.estimatedFee > 0 ? ` · Est. ₹${loan.estimatedFee}` : ''}
                       </p>
                     </div>
-                    <Link
-                      to={`/item/${loan.itemId}`}
-                      className="text-xs font-semibold text-[#0F172A] underline underline-offset-4"
-                    >
-                      Open item
-                    </Link>
+                    <div className="flex items-center gap-3 shrink-0">
+                      {loan.needsReturnApproval && (
+                        <div className="rounded-lg bg-amber-50 border border-amber-300 px-2.5 py-1 text-right">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">Waiting</p>
+                          <p className="font-mono text-sm font-bold text-amber-950 tabular-nums leading-tight">
+                            {formatWaitDuration(loan.returnRequestedAt, now)}
+                          </p>
+                        </div>
+                      )}
+                      <Link
+                        to={`/item/${loan.itemId}`}
+                        className="text-xs font-semibold text-[#0F172A] underline underline-offset-4"
+                      >
+                        Open item
+                      </Link>
+                    </div>
                   </div>
 
-                  {loan.hasOutPhoto && (
-                    <SecurePhoto
-                      recordId={loan.id}
-                      kind="out"
-                      auth="user"
-                      label="Borrower pickup condition photo"
-                      className="w-full max-w-md max-h-60 object-cover rounded-xl"
-                    />
-                  )}
+                  {loan.needsReturnApproval ? (
+                    <div className="space-y-3.5">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-2">
+                        <span>Reported condition: <strong className="text-[#0F172A]">{conditionLabel(loan.returnCondition)}</strong></span>
+                        <span className={loan.wasLate ? 'text-red-700 font-semibold' : 'text-emerald-800 font-semibold'}>
+                          {loan.wasLate ? 'Late' : 'On time'}
+                        </span>
+                        {loan.returnNote && (
+                          <span>Note: <strong className="text-[#0F172A]">{loan.returnNote}</strong></span>
+                        )}
+                      </div>
 
-                  {loan.needsHandoverApproval ? (
-                    <div className="space-y-3">
-                      {!loan.hasOutPhoto && (
-                        <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                          Waiting for {loan.borrowerFirstName}&apos;s pickup photo (you can still tick to confirm once you hand it over).
-                        </p>
+                      {(loan.hasOutPhoto || loan.hasInPhoto) && (
+                        <EvidenceCompare
+                          recordId={loan.id}
+                          hasOutPhoto={loan.hasOutPhoto}
+                          hasInPhoto={loan.hasInPhoto}
+                          auth="user"
+                          compact
+                        />
                       )}
+
+                      {(loan.aiVerdict?.vision || loan.flag) && (
+                        <div className={`rounded-xl border p-3 text-xs space-y-1 ${
+                          loan.flag ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
+                        }`}>
+                          <p className="font-semibold">
+                            Automated check{loan.flag ? ` · Flag: ${loan.flag}` : ''}
+                          </p>
+                          {loan.aiVerdict?.vision?.observation && (
+                            <p>{loan.aiVerdict.vision.observation}</p>
+                          )}
+                        </div>
+                      )}
+
                       <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={Boolean(tickedIds[loan.id])}
+                          checked={Boolean(returnTickedIds[loan.id])}
                           onChange={(e) =>
-                            setTickedIds((prev) => ({ ...prev, [loan.id]: e.target.checked }))
+                            setReturnTickedIds((prev) => ({ ...prev, [loan.id]: e.target.checked }))
                           }
                           className="mt-0.5 h-5 w-5 accent-[#059669] shrink-0"
                         />
                         <span className="text-sm font-medium text-[#0F172A]">
-                          I confirm I handed this item over to <strong>{loan.borrowerFirstName}</strong>.
+                          I received this item back from <strong>{loan.borrowerFirstName}</strong> and confirm its condition matches.
                         </span>
                       </label>
+
                       <div className="flex flex-wrap gap-2.5">
                         <LumenButton
                           type="button"
                           compact
-                          disabled={!tickedIds[loan.id] || actionBusyId === `confirm-${loan.id}`}
-                          onClick={() => handleConfirmHandover(loan.id)}
+                          disabled={!returnTickedIds[loan.id] || actionBusyId === `confirm-return-${loan.id}` || actionBusyId === `reject-return-${loan.id}`}
+                          onClick={() => handleConfirmReturn(loan.id)}
                         >
-                          {actionBusyId === `confirm-${loan.id}` ? (
+                          {actionBusyId === `confirm-return-${loan.id}` ? (
                             <Loader2 size={15} className="animate-spin" />
                           ) : (
                             <CheckCircle2 size={15} />
                           )}
-                          <span>Approve &amp; confirm handover</span>
+                          <span>Approve return</span>
                         </LumenButton>
                         <button
                           type="button"
-                          disabled={actionBusyId === `cancel-${loan.id}`}
-                          onClick={() => handleCancelRequest(loan.id)}
-                          className="min-h-[40px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+                          disabled={actionBusyId === `confirm-return-${loan.id}` || actionBusyId === `reject-return-${loan.id}`}
+                          onClick={() => setRejectOpenId((prev) => (prev === loan.id ? null : loan.id))}
+                          className="min-h-[40px] px-3.5 rounded-xl border border-red-300 bg-white text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
                         >
-                          {actionBusyId === `cancel-${loan.id}` ? 'Cancelling…' : 'Reject / cancel'}
+                          {rejectOpenId === loan.id ? 'Cancel rejection' : 'Reject / dispute'}
                         </button>
                       </div>
+
+                      {rejectOpenId === loan.id && (
+                        <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 space-y-2.5">
+                          <textarea
+                            rows={2}
+                            maxLength={300}
+                            placeholder="Reason (e.g. photo blurry, accessory missing, damage noticed)"
+                            value={rejectReasonById[loan.id] || ''}
+                            onChange={(e) =>
+                              setRejectReasonById((prev) => ({ ...prev, [loan.id]: e.target.value }))
+                            }
+                            className="w-full p-2.5 rounded-lg border border-red-200 bg-white text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-red-400"
+                          />
+                          <label className="flex items-start gap-2 text-xs text-red-950 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(rejectHoldById[loan.id])}
+                              onChange={(e) =>
+                                setRejectHoldById((prev) => ({ ...prev, [loan.id]: e.target.checked }))
+                              }
+                              className="mt-0.5 h-4 w-4 accent-red-700 shrink-0"
+                            />
+                            <span>Hold item for damage / maintenance review</span>
+                          </label>
+                          <button
+                            type="button"
+                            disabled={actionBusyId === `reject-return-${loan.id}`}
+                            onClick={() => handleRejectReturn(loan.id)}
+                            className="min-h-[38px] px-3.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                          >
+                            {actionBusyId === `reject-return-${loan.id}` && <Loader2 size={13} className="animate-spin" />}
+                            <span>{rejectHoldById[loan.id] ? 'Flag damage & hold item' : 'Send back to borrower'}</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
-                      <CheckCircle2 size={15} />
-                      <span>Approved — out with {loan.borrowerFirstName}</span>
-                    </p>
+                    <>
+                      {loan.hasOutPhoto && (
+                        <SecurePhoto
+                          recordId={loan.id}
+                          kind="out"
+                          auth="user"
+                          label="Borrower pickup condition photo"
+                          className="w-full max-w-md max-h-60 object-cover rounded-xl"
+                        />
+                      )}
+
+                      {loan.needsHandoverApproval ? (
+                        <div className="space-y-3">
+                          {!loan.hasOutPhoto && (
+                            <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                              Waiting for {loan.borrowerFirstName}&apos;s pickup photo (you can still tick to confirm once you hand it over).
+                            </p>
+                          )}
+                          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(tickedIds[loan.id])}
+                              onChange={(e) =>
+                                setTickedIds((prev) => ({ ...prev, [loan.id]: e.target.checked }))
+                              }
+                              className="mt-0.5 h-5 w-5 accent-[#059669] shrink-0"
+                            />
+                            <span className="text-sm font-medium text-[#0F172A]">
+                              I confirm I handed this item over to <strong>{loan.borrowerFirstName}</strong>.
+                            </span>
+                          </label>
+                          <div className="flex flex-wrap gap-2.5">
+                            <LumenButton
+                              type="button"
+                              compact
+                              disabled={!tickedIds[loan.id] || actionBusyId === `confirm-${loan.id}`}
+                              onClick={() => handleConfirmHandover(loan.id)}
+                            >
+                              {actionBusyId === `confirm-${loan.id}` ? (
+                                <Loader2 size={15} className="animate-spin" />
+                              ) : (
+                                <CheckCircle2 size={15} />
+                              )}
+                              <span>Approve &amp; confirm handover</span>
+                            </LumenButton>
+                            <button
+                              type="button"
+                              disabled={actionBusyId === `cancel-${loan.id}`}
+                              onClick={() => handleCancelRequest(loan.id)}
+                              className="min-h-[40px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+                            >
+                              {actionBusyId === `cancel-${loan.id}` ? 'Cancelling…' : 'Reject / cancel'}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                          <CheckCircle2 size={15} />
+                          <span>Approved — out with {loan.borrowerFirstName}</span>
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               ))}
@@ -354,18 +547,31 @@ export function MePage() {
                       Due {formatDateTime(loan.expectedReturnAt)} ({formatRelative(loan.expectedReturnAt)})
                       {loan.estimatedFee > 0 ? ` · ₹${loan.estimatedFee} est.` : ''}
                     </p>
-                    {loan.needsHandoverApproval && (
+                    {loan.needsReturnApproval ? (
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 font-mono tabular-nums">
+                        <Clock size={12} />
+                        <span>Waiting for lender return approval · {formatWaitDuration(loan.returnRequestedAt, now)}</span>
+                      </p>
+                    ) : loan.returnRejectedReason ? (
+                      <p className="mt-1 text-xs font-semibold text-red-700">
+                        Return rejected: {loan.returnRejectedReason} — tap to resubmit
+                      </p>
+                    ) : loan.needsHandoverApproval ? (
                       <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
                         <Clock size={12} />
                         <span>Waiting for {loan.ownerFirstName || 'lender'} to confirm handover</span>
                       </p>
-                    )}
-                    {!loan.hasOutPhoto && (
+                    ) : null}
+                    {!loan.hasOutPhoto && !loan.needsReturnApproval && (
                       <p className="mt-0.5 text-xs text-[#64748B]">Pickup photo pending</p>
                     )}
                   </div>
-                  <span className="min-h-[40px] px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white shadow-sm shadow-emerald-600/20 text-xs font-semibold flex items-center shrink-0">
-                    {loan.needsHandoverApproval ? 'Open' : 'Return'}
+                  <span className={`min-h-[40px] px-4 rounded-xl text-white shadow-sm text-xs font-semibold flex items-center shrink-0 ${
+                    loan.needsReturnApproval
+                      ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
+                      : 'bg-[#059669] hover:bg-[#047857] shadow-emerald-600/20'
+                  }`}>
+                    {loan.needsReturnApproval ? 'Waitlist' : loan.needsHandoverApproval ? 'Open' : 'Return'}
                   </span>
                 </Link>
               ))}

@@ -271,7 +271,9 @@ app.get('/api/items/:id', (req, res) => {
       i.pricing_mode, i.price_amount, i.price_duration_hours, i.qr_data_url,
       i.hold_user_id, i.hold_user_name, i.hold_expires_at,
       br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee,
-      br.out_photo_key, br.handover_confirmed_at,
+      br.out_photo_key, br.in_photo_key, br.handover_confirmed_at,
+      br.return_requested_at, br.return_confirmed_at, br.return_rejected_reason,
+      br.return_condition, br.return_note, br.was_late, br.ai_status, br.ai_verdict, br.flag,
       u.name AS borrower_name
     FROM items i
     LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
@@ -335,9 +337,19 @@ app.get('/api/items/:id', (req, res) => {
             borrowerFirstName: firstName(row.borrower_name),
             isOverdue: row.expected_return_at < now,
             hasOutPhoto: Boolean(row.out_photo_key),
+            hasInPhoto: Boolean(row.in_photo_key),
             handoverConfirmed: !row.owner_user_id || Boolean(row.handover_confirmed_at),
             handoverConfirmedAt: row.handover_confirmed_at ? Number(row.handover_confirmed_at) : null,
             needsHandoverApproval: Boolean(row.owner_user_id && !row.handover_confirmed_at),
+            needsReturnApproval: Boolean(row.owner_user_id && row.return_requested_at && !row.return_confirmed_at),
+            returnRequestedAt: row.return_requested_at ? Number(row.return_requested_at) : null,
+            returnRejectedReason: (isMine || isOwner || adminSession) ? (row.return_rejected_reason || null) : null,
+            returnCondition: (isMine || isOwner || adminSession) ? (row.return_condition || null) : null,
+            returnNote: (isMine || isOwner || adminSession) ? (row.return_note || null) : null,
+            wasLate: row.was_late !== null && row.was_late !== undefined ? Boolean(row.was_late) : row.expected_return_at < now,
+            aiStatus: (isMine || isOwner || adminSession) ? (row.ai_status || null) : null,
+            aiVerdict: (isMine || isOwner || adminSession) && row.ai_verdict ? JSON.parse(row.ai_verdict) : null,
+            flag: (isMine || isOwner || adminSession) ? (row.flag || null) : null,
             isOwner,
             isMine,
             canReturn,
@@ -834,7 +846,7 @@ app.get('/api/me', requireUser, (req, res) => {
     JOIN items i ON i.id = br.item_id
     JOIN users u ON u.id = br.borrower_id
     WHERE i.owner_user_id = ? AND br.status = 'ACTIVE'
-    ORDER BY (CASE WHEN br.handover_confirmed_at IS NULL THEN 0 ELSE 1 END) ASC, br.borrowed_at DESC
+    ORDER BY (CASE WHEN br.return_requested_at IS NOT NULL THEN 0 WHEN br.handover_confirmed_at IS NULL THEN 1 ELSE 2 END) ASC, br.borrowed_at DESC
   `).all(req.user.id);
 
   const history = db.prepare(`
@@ -853,6 +865,33 @@ app.get('/api/me', requireUser, (req, res) => {
     ORDER BY i.created_at DESC
   `).all(req.user.id);
 
+  const mappedLentLoans = lentLoans.map((r) => ({
+    id: r.id,
+    itemId: r.item_id,
+    itemName: r.item_name,
+    itemCategory: r.item_category,
+    itemLocation: r.item_location,
+    borrowerFirstName: firstName(r.borrower_name),
+    borrowedAt: r.borrowed_at,
+    expectedReturnAt: r.expected_return_at,
+    estimatedFee: Number(r.estimated_fee || 0),
+    isOverdue: r.expected_return_at < Date.now(),
+    hasOutPhoto: Boolean(r.out_photo_key),
+    hasInPhoto: Boolean(r.in_photo_key),
+    handoverConfirmed: Boolean(r.handover_confirmed_at),
+    handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
+    needsHandoverApproval: !r.handover_confirmed_at,
+    needsReturnApproval: Boolean(r.return_requested_at && !r.return_confirmed_at),
+    returnRequestedAt: r.return_requested_at ? Number(r.return_requested_at) : null,
+    returnRejectedReason: r.return_rejected_reason || null,
+    returnCondition: r.return_condition || null,
+    returnNote: r.return_note || null,
+    wasLate: Boolean(r.was_late),
+    aiStatus: r.ai_status || null,
+    aiVerdict: r.ai_verdict ? JSON.parse(r.ai_verdict) : null,
+    flag: r.flag || null,
+  }));
+
   res.json({
     user: {
       id: req.user.id,
@@ -861,6 +900,7 @@ app.get('/api/me', requireUser, (req, res) => {
       firstName: firstName(req.user.name),
     },
     loopScore: computeLoopScore(req.user.id),
+    pendingApprovalCount: mappedLentLoans.filter((l) => l.needsHandoverApproval || l.needsReturnApproval).length,
     activeLoans: activeLoans.map((r) => ({
       id: r.id,
       itemId: r.item_id,
@@ -872,26 +912,15 @@ app.get('/api/me', requireUser, (req, res) => {
       estimatedFee: Number(r.estimated_fee || 0),
       isOverdue: r.expected_return_at < Date.now(),
       hasOutPhoto: Boolean(r.out_photo_key),
+      hasInPhoto: Boolean(r.in_photo_key),
       ownerFirstName: r.owner_name ? firstName(r.owner_name) : null,
       handoverConfirmed: !r.owner_user_id || Boolean(r.handover_confirmed_at),
       needsHandoverApproval: Boolean(r.owner_user_id && !r.handover_confirmed_at),
+      needsReturnApproval: Boolean(r.owner_user_id && r.return_requested_at && !r.return_confirmed_at),
+      returnRequestedAt: r.return_requested_at ? Number(r.return_requested_at) : null,
+      returnRejectedReason: r.return_rejected_reason || null,
     })),
-    lentLoans: lentLoans.map((r) => ({
-      id: r.id,
-      itemId: r.item_id,
-      itemName: r.item_name,
-      itemCategory: r.item_category,
-      itemLocation: r.item_location,
-      borrowerFirstName: firstName(r.borrower_name),
-      borrowedAt: r.borrowed_at,
-      expectedReturnAt: r.expected_return_at,
-      estimatedFee: Number(r.estimated_fee || 0),
-      isOverdue: r.expected_return_at < Date.now(),
-      hasOutPhoto: Boolean(r.out_photo_key),
-      handoverConfirmed: Boolean(r.handover_confirmed_at),
-      handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
-      needsHandoverApproval: !r.handover_confirmed_at,
-    })),
+    lentLoans: mappedLentLoans,
     history: history.map((r) => ({
       id: r.id,
       itemId: r.item_id,
@@ -1402,7 +1431,7 @@ app.post('/api/return', handleUpload('photo'), async (req, res) => {
   const note = parsed.data.note?.trim() || null;
 
   const existing = db.prepare(`
-    SELECT br.*, i.name AS item_name
+    SELECT br.*, i.name AS item_name, i.owner_user_id, i.owner_name
     FROM borrow_records br
     JOIN items i ON i.id = br.item_id
     WHERE br.id = ?
@@ -1433,6 +1462,7 @@ app.post('/api/return', handleUpload('photo'), async (req, res) => {
 
   const now = Date.now();
   const wasLate = now > existing.expected_return_at ? 1 : 0;
+  const requiresLenderApproval = Boolean(existing.owner_user_id && !adminSession);
 
   let inPhotoKey = null;
   let inPhotoHash = null;
@@ -1442,30 +1472,129 @@ app.post('/api/return', handleUpload('photo'), async (req, res) => {
     photoStore.put(inPhotoKey, req.file.buffer, req.file.mimetype);
   }
 
-  // Conditional atomic update prevents double-return races
+  if (requiresLenderApproval) {
+    // Peer-listed item: move into RETURN WAITLIST pending lender inspection & approval.
+    // The item stays BORROWED and Loop Score does NOT update until the lender confirms!
+    const waitResult = db.prepare(`
+      UPDATE borrow_records
+      SET return_requested_at = ?,
+          was_late = ?,
+          return_condition = ?,
+          return_note = ?,
+          in_photo_key = ?,
+          in_photo_hash = ?,
+          return_rejected_reason = NULL
+      WHERE id = ? AND status = 'ACTIVE' AND borrower_id = ?
+    `).run(now, wasLate, condition, note, inPhotoKey, inPhotoHash, recordId, userSession.user.id);
+
+    if (waitResult.changes === 0) {
+      if (inPhotoKey && !existing.in_photo_key) photoStore.delete(inPhotoKey);
+      return res.status(409).json({ error: 'Loan status changed concurrently.', code: 'RETURN_CONFLICT' });
+    }
+
+    // Run AI vision + note checks (8s timeout, fail-open with logging, advisory/escalate-only)
+    const aiResult = await inspectReturn({
+      itemName: existing.item_name,
+      photoBuffer: req.file?.buffer || null,
+      photoMimeType: req.file?.mimetype || null,
+      note,
+    });
+
+    let flag = null;
+    let causedMaintenance = 0;
+    const vision = aiResult.verdict?.vision || null;
+    const noteCheck = aiResult.verdict?.note || null;
+    if (condition === 'DAMAGED') {
+      flag = 'DAMAGED_REPORTED';
+      causedMaintenance = 1;
+    }
+    if (vision?.damaged === true && Number(vision.confidence) >= 0.75) {
+      flag = 'AI_DAMAGE';
+      causedMaintenance = 1;
+    } else if (noteCheck?.severity === 'major') {
+      flag = flag || 'NOTE_MAJOR';
+      causedMaintenance = 1;
+    } else if (!flag && vision?.damaged === true) {
+      flag = 'AI_DAMAGE';
+    } else if (!flag && vision?.item_matches === false) {
+      flag = 'PHOTO_MISMATCH';
+    }
+
+    db.prepare(`
+      UPDATE borrow_records
+      SET ai_status = ?, ai_verdict = ?, flag = ?, caused_maintenance = ?
+      WHERE id = ? AND status = 'ACTIVE'
+    `).run(
+      aiResult.aiStatus,
+      aiResult.verdict ? JSON.stringify(aiResult.verdict) : null,
+      flag,
+      causedMaintenance,
+      recordId
+    );
+
+    logActivity({
+      itemId: existing.item_id,
+      userId: existing.borrower_id,
+      action: 'RETURN_REQUESTED',
+      details: `${existing.item_name} return submitted (${condition}) — waiting for lender approval`,
+    });
+
+    broadcastEvent('wall:refresh', {
+      reason: 'return_requested',
+      itemId: existing.item_id,
+      ownerUserId: existing.owner_user_id,
+    });
+
+    return res.json({
+      pendingApproval: true,
+      itemStatus: 'BORROWED',
+      record: {
+        id: recordId,
+        itemId: existing.item_id,
+        itemName: existing.item_name,
+        ownerFirstName: existing.owner_name ? firstName(existing.owner_name) : null,
+        returnRequestedAt: now,
+        needsReturnApproval: true,
+        wasLate: Boolean(wasLate),
+        returnCondition: condition,
+        returnNote: note,
+        aiStatus: aiResult.aiStatus,
+        aiVerdict: aiResult.verdict,
+        flag,
+        outPhotoHash: existing.out_photo_hash || null,
+        inPhotoHash,
+      },
+    });
+  }
+
+  // Non-peer (Helpdesk) item or Admin return: finalize immediately
   const updateResult = isOwner
     ? db.prepare(`
         UPDATE borrow_records
         SET status = 'RETURNED',
             returned_at = ?,
+            return_confirmed_at = ?,
+            return_confirmed_by = 'DESK',
             was_late = ?,
             return_condition = ?,
             return_note = ?,
             in_photo_key = ?,
             in_photo_hash = ?
         WHERE id = ? AND status = 'ACTIVE' AND borrower_id = ?
-      `).run(now, wasLate, condition, note, inPhotoKey, inPhotoHash, recordId, userSession.user.id)
+      `).run(now, now, wasLate, condition, note, inPhotoKey, inPhotoHash, recordId, userSession.user.id)
     : db.prepare(`
         UPDATE borrow_records
         SET status = 'RETURNED',
             returned_at = ?,
+            return_confirmed_at = ?,
+            return_confirmed_by = 'ADMIN',
             was_late = ?,
             return_condition = ?,
             return_note = ?,
             in_photo_key = ?,
             in_photo_hash = ?
         WHERE id = ? AND status = 'ACTIVE'
-      `).run(now, wasLate, condition, note, inPhotoKey, inPhotoHash, recordId);
+      `).run(now, now, wasLate, condition, note, inPhotoKey, inPhotoHash, recordId);
 
   if (updateResult.changes === 0) {
     if (inPhotoKey) photoStore.delete(inPhotoKey);
@@ -1570,6 +1699,7 @@ app.post('/api/return', handleUpload('photo'), async (req, res) => {
   const loopScore = computeLoopScore(existing.borrower_id);
 
   return res.json({
+    pendingApproval: false,
     record: {
       id: recordId,
       itemId: existing.item_id,
@@ -1590,6 +1720,236 @@ app.post('/api/return', handleUpload('photo'), async (req, res) => {
     maintenanceReason,
     loopScore,
   });
+});
+
+// Lender approves the borrower's pending return (only then does status become RETURNED!)
+app.post('/api/borrow/:recordId/confirm-return', (req, res) => {
+  const userSession = getUserSession(req);
+  const adminSession = getAdminSession(req);
+  if (!userSession && !adminSession) {
+    return res.status(401).json({ error: 'Please sign in as the lender to approve this return.', code: 'UNAUTHENTICATED' });
+  }
+
+  if (!req.body?.confirmed) {
+    return res.status(400).json({
+      error: 'Please tick the confirmation checkbox before approving return.',
+      code: 'CONFIRMATION_REQUIRED',
+    });
+  }
+
+  const recordId = String(req.params.recordId || '').trim();
+  const record = db.prepare(`
+    SELECT br.*, i.name AS item_name, i.owner_user_id, u.name AS borrower_name
+    FROM borrow_records br
+    JOIN items i ON i.id = br.item_id
+    LEFT JOIN users u ON u.id = br.borrower_id
+    WHERE br.id = ?
+  `).get(recordId);
+
+  if (!record) {
+    return res.status(404).json({ error: 'Loan record not found.', code: 'RECORD_NOT_FOUND' });
+  }
+  if (record.status !== 'ACTIVE') {
+    return res.status(409).json({ error: 'This loan has already been finalized.', code: 'ALREADY_RETURNED' });
+  }
+  if (!record.return_requested_at) {
+    return res.status(409).json({ error: 'The borrower has not submitted a return request yet.', code: 'RETURN_NOT_REQUESTED' });
+  }
+  const isItemOwner = Boolean(userSession && record.owner_user_id && record.owner_user_id === userSession.user.id);
+  if (!isItemOwner && !adminSession) {
+    return res.status(403).json({ error: 'Only the item lender can approve this return.', code: 'FORBIDDEN' });
+  }
+
+  const now = Date.now();
+  const verdict = record.ai_verdict ? JSON.parse(record.ai_verdict) : null;
+  const vision = verdict?.vision || null;
+  const noteCheck = verdict?.note || null;
+  const condition = record.return_condition || 'OK';
+
+  let nextItemStatus = 'AVAILABLE';
+  let maintenanceReason = null;
+  let flag = record.flag || null;
+  let causedMaintenance = Number(record.caused_maintenance || 0);
+
+  if (condition === 'DAMAGED') {
+    nextItemStatus = 'MAINTENANCE';
+    maintenanceReason = record.return_note || 'Reported damaged on return';
+    flag = flag || 'DAMAGED_REPORTED';
+    causedMaintenance = 1;
+  } else if (vision?.damaged === true && Number(vision.confidence) >= 0.75) {
+    nextItemStatus = 'MAINTENANCE';
+    maintenanceReason = `AI check: ${vision.observation}`;
+    flag = flag || 'AI_DAMAGE';
+    causedMaintenance = 1;
+  } else if (noteCheck?.severity === 'major') {
+    nextItemStatus = 'MAINTENANCE';
+    maintenanceReason = `Note flagged major (${noteCheck.category})`;
+    flag = flag || 'NOTE_MAJOR';
+    causedMaintenance = 1;
+  }
+
+  const receiptHash = computeReceiptHash({
+    recordId,
+    itemId: record.item_id,
+    outHash: record.out_photo_hash,
+    inHash: record.in_photo_hash,
+    condition,
+    returnedAt: now,
+  });
+
+  const upd = db.prepare(`
+    UPDATE borrow_records
+    SET status = 'RETURNED',
+        returned_at = ?,
+        return_confirmed_at = ?,
+        return_confirmed_by = ?,
+        receipt_hash = ?,
+        flag = ?,
+        caused_maintenance = ?
+    WHERE id = ? AND status = 'ACTIVE' AND return_requested_at IS NOT NULL
+  `).run(now, now, userSession ? userSession.user.id : 'ADMIN', receiptHash, flag, causedMaintenance, recordId);
+
+  if (upd.changes === 0) {
+    return res.status(409).json({ error: 'Return status changed concurrently.', code: 'RETURN_CONFLICT' });
+  }
+
+  db.prepare(`
+    UPDATE items SET status = ?, maintenance_reason = ?, updated_at = ?
+    WHERE id = ?
+  `).run(nextItemStatus, maintenanceReason, now, record.item_id);
+
+  logActivity({
+    itemId: record.item_id,
+    userId: userSession?.user?.id || record.borrower_id,
+    action: 'RETURN_CONFIRMED',
+    details: `Lender approved return of ${record.item_name} from ${firstName(record.borrower_name)} (${condition})`,
+  });
+  if (nextItemStatus === 'MAINTENANCE') {
+    logActivity({
+      itemId: record.item_id,
+      userId: record.borrower_id,
+      action: 'MAINTENANCE',
+      details: maintenanceReason,
+    });
+  }
+
+  scheduleNextAlarm();
+  broadcastEvent('wall:refresh', { reason: 'return_confirmed', itemId: record.item_id, nextItemStatus });
+
+  return res.json({
+    record: {
+      id: recordId,
+      itemId: record.item_id,
+      itemName: record.item_name,
+      returnedAt: now,
+      returnConfirmedAt: now,
+      wasLate: Boolean(record.was_late),
+      returnCondition: condition,
+      returnNote: record.return_note || null,
+      flag,
+      causedMaintenance: Boolean(causedMaintenance),
+      outPhotoHash: record.out_photo_hash || null,
+      inPhotoHash: record.in_photo_hash || null,
+      receiptHash,
+    },
+    itemStatus: nextItemStatus,
+    maintenanceReason,
+    loopScore: computeLoopScore(record.borrower_id),
+  });
+});
+
+// Lender rejects / disputes a pending return (sends borrower back to re-submit, OR holds item for damage review)
+app.post('/api/borrow/:recordId/reject-return', (req, res) => {
+  const userSession = getUserSession(req);
+  const adminSession = getAdminSession(req);
+  if (!userSession && !adminSession) {
+    return res.status(401).json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' });
+  }
+
+  const recordId = String(req.params.recordId || '').trim();
+  const reason = String(req.body?.reason || '').trim().slice(0, 300)
+    || 'Condition not approved yet — please check with the lender and resubmit return.';
+  const holdForMaintenance = Boolean(req.body?.holdForMaintenance);
+
+  const record = db.prepare(`
+    SELECT br.*, i.name AS item_name, i.owner_user_id, u.name AS borrower_name
+    FROM borrow_records br
+    JOIN items i ON i.id = br.item_id
+    LEFT JOIN users u ON u.id = br.borrower_id
+    WHERE br.id = ?
+  `).get(recordId);
+
+  if (!record) {
+    return res.status(404).json({ error: 'Loan record not found.', code: 'RECORD_NOT_FOUND' });
+  }
+  if (record.status !== 'ACTIVE') {
+    return res.status(409).json({ error: 'This loan is no longer active.', code: 'NOT_ACTIVE' });
+  }
+  const isItemOwner = Boolean(userSession && record.owner_user_id && record.owner_user_id === userSession.user.id);
+  if (!isItemOwner && !adminSession) {
+    return res.status(403).json({ error: 'Only the item lender can reject this return.', code: 'FORBIDDEN' });
+  }
+
+  const now = Date.now();
+  if (holdForMaintenance) {
+    const receiptHash = computeReceiptHash({
+      recordId,
+      itemId: record.item_id,
+      outHash: record.out_photo_hash,
+      inHash: record.in_photo_hash,
+      condition: 'DAMAGED',
+      returnedAt: now,
+    });
+    const upd = db.prepare(`
+      UPDATE borrow_records
+      SET status = 'RETURNED',
+          returned_at = ?,
+          return_confirmed_at = ?,
+          return_confirmed_by = ?,
+          return_condition = 'DAMAGED',
+          return_rejected_reason = ?,
+          flag = 'LENDER_DISPUTE',
+          caused_maintenance = 1,
+          receipt_hash = ?
+      WHERE id = ? AND status = 'ACTIVE'
+    `).run(now, now, userSession ? userSession.user.id : 'ADMIN', reason, receiptHash, recordId);
+
+    if (upd.changes === 0) {
+      return res.status(409).json({ error: 'Loan state changed concurrently.', code: 'RETURN_CONFLICT' });
+    }
+    db.prepare(`
+      UPDATE items SET status = 'MAINTENANCE', maintenance_reason = ?, updated_at = ?
+      WHERE id = ?
+    `).run(reason, now, record.item_id);
+
+    logActivity({
+      itemId: record.item_id,
+      userId: userSession?.user?.id || record.borrower_id,
+      action: 'MAINTENANCE',
+      details: `Lender disputed return of ${record.item_name}: ${reason}`,
+    });
+    scheduleNextAlarm();
+    broadcastEvent('wall:refresh', { reason: 'return_disputed', itemId: record.item_id, nextItemStatus: 'MAINTENANCE' });
+    return res.json({ ok: true, itemStatus: 'MAINTENANCE', reason });
+  }
+
+  // Soft rejection: borrower stays on active loan and sees why return was rejected so they can resubmit
+  db.prepare(`
+    UPDATE borrow_records
+    SET return_requested_at = NULL,
+        return_rejected_reason = ?
+    WHERE id = ? AND status = 'ACTIVE'
+  `).run(reason, recordId);
+
+  logActivity({
+    itemId: record.item_id,
+    userId: userSession?.user?.id || record.borrower_id,
+    action: 'RETURN_REJECTED',
+    details: `Lender rejected return request for ${record.item_name}: ${reason}`,
+  });
+
+  broadcastEvent('wall:refresh', { reason: 'return_rejected', itemId: record.item_id });
+  return res.json({ ok: true, itemStatus: 'BORROWED', reason });
 });
 
 // ---------- Authorized Photo Serving ----------
@@ -1636,7 +1996,7 @@ app.get('/api/photos/:recordId/:kind', (req, res) => {
   res.setHeader('Content-Type', stored.contentType);
   res.setHeader('Content-Disposition', 'inline');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('Cache-Control', 'private, no-cache');
   res.send(stored.data);
 });
 
