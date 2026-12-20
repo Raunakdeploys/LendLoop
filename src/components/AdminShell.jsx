@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Loader2, LogOut } from 'lucide-react';
 import { Layout } from './Layout.jsx';
+import { LumenButton } from './LumenButton.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function AdminShell({ title, subtitle, actions, children }) {
@@ -99,7 +100,7 @@ export function AdminShell({ title, subtitle, actions, children }) {
                 placeholder={isSetup ? 'At least 6 characters' : 'Enter admin key'}
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono focus:outline-none focus:border-[#2563EB]"
+                className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono focus:outline-none focus:border-[#059669]"
               />
             </div>
             {isSetup && (
@@ -113,7 +114,7 @@ export function AdminShell({ title, subtitle, actions, children }) {
                   placeholder="Re-enter admin key"
                   value={confirmKey}
                   onChange={(e) => setConfirmKey(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono focus:outline-none focus:border-[#2563EB]"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono focus:outline-none focus:border-[#059669]"
                 />
               </div>
             )}
@@ -122,14 +123,10 @@ export function AdminShell({ title, subtitle, actions, children }) {
                 {error}
               </div>
             )}
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full min-h-[44px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-medium text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-            >
+            <LumenButton type="submit" fullWidth disabled={busy}>
               {busy && <Loader2 size={16} className="animate-spin" />}
               <span>{isSetup ? 'Save admin key & open console' : 'Sign in'}</span>
-            </button>
+            </LumenButton>
           </form>
         </div>
       </Layout>
@@ -157,7 +154,7 @@ export function AdminShell({ title, subtitle, actions, children }) {
                   <Link
                     key={tab.to}
                     to={tab.to}
-                    className={`py-0.5 transition-colors whitespace-nowrap shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2563EB] ${
+                    className={`py-0.5 transition-colors whitespace-nowrap shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#059669] ${
                       active
                         ? 'text-[#0F172A] font-medium'
                         : 'text-[#64748B] font-normal hover:text-[#0F172A]'

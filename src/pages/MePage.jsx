@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Download, ExternalLink, LogOut, Loader2, Plus, QrCode, X } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { apiFetch } from '../lib/api.js';
 import { conditionLabel, formatDateTime, formatPriceLabel, formatRelative, statusLabel } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function MePage() {
+  const navigate = useNavigate();
   const { user, identify, logoutUser } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -114,14 +116,10 @@ export function MePage() {
             {authError && (
               <p className="text-xs text-red-700 font-medium">{authError}</p>
             )}
-            <button
-              type="submit"
-              disabled={authBusy}
-              className="w-full min-h-[48px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
-            >
+            <LumenButton type="submit" fullWidth disabled={authBusy}>
               {authBusy && <Loader2 size={16} className="animate-spin" />}
               <span>{needsName ? 'Register & sign in' : 'Sign in'}</span>
-            </button>
+            </LumenButton>
           </form>
         </div>
       </Layout>
@@ -134,7 +132,7 @@ export function MePage() {
     <Layout>
       <div className="space-y-8">
         {/* Profile + Loop Score summary */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-xl p-6 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-br from-slate-900 to-emerald-950 text-white rounded-xl p-6 sm:p-7">
           <div>
             <p className="text-xs font-mono text-slate-400">{user.studentId}</p>
             <h1 className="text-2xl sm:text-3xl font-bold mt-1">{user.name}</h1>
@@ -167,7 +165,7 @@ export function MePage() {
         <section>
           <h2 className="text-xl font-bold text-[#0F172A] mb-4">Active loans</h2>
           {loading ? (
-            <div className="h-24 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
+            <div className="h-24 rounded-xl bg-white border border-[#E2E8F0]" />
           ) : !data?.activeLoans?.length ? (
             <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 text-center">
               <p className="text-sm font-medium text-[#0F172A]">No items checked out right now.</p>
@@ -185,7 +183,7 @@ export function MePage() {
                 <Link
                   key={loan.id}
                   to={`/item/${loan.itemId}`}
-                  className="bg-white border border-[#E2E8F0] hover:border-[#2563EB] rounded-xl p-5 flex items-center justify-between gap-4 transition-colors"
+                  className="bg-white border border-[#E2E8F0] rounded-xl p-5 flex items-center justify-between gap-4"
                 >
                   <div>
                     <div className="text-xs text-[#64748B] font-mono tabular-nums">
@@ -201,7 +199,7 @@ export function MePage() {
                       {loan.estimatedFee > 0 ? ` · ₹${loan.estimatedFee} est.` : ''}
                     </p>
                   </div>
-                  <span className="min-h-[40px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center shrink-0">
+                  <span className="min-h-[40px] px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white shadow-sm shadow-emerald-600/20 text-xs font-semibold flex items-center shrink-0">
                     Return
                   </span>
                 </Link>
@@ -272,13 +270,10 @@ export function MePage() {
         <section>
           <div className="flex items-center justify-between gap-3 mb-4">
             <h2 className="text-xl font-bold text-[#0F172A]">My listed devices</h2>
-            <Link
-              to="/register"
-              className="min-h-[40px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-            >
+            <LumenButton compact onClick={() => navigate('/register')}>
               <Plus size={14} />
               <span>List a device</span>
-            </Link>
+            </LumenButton>
           </div>
           {!data?.listedItems?.length ? (
             <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 text-sm text-[#64748B]">
@@ -298,20 +293,13 @@ export function MePage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setQrItem(item)}
-                      className="min-h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] inline-flex items-center gap-1.5 hover:border-[#2563EB] cursor-pointer"
-                    >
+                    <LumenButton surface="light" compact onClick={() => setQrItem(item)}>
                       <QrCode size={14} />
                       <span>QR</span>
-                    </button>
-                    <Link
-                      to={`/item/${item.id}`}
-                      className="min-h-[40px] px-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold inline-flex items-center"
-                    >
+                    </LumenButton>
+                    <LumenButton compact onClick={() => navigate(`/item/${item.id}`)}>
                       Open
-                    </Link>
+                    </LumenButton>
                   </div>
                 </div>
               ))}
@@ -368,13 +356,21 @@ export function MePage() {
                 <span>{copiedUrl ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
-            <a
-              href={`/api/items/${qrItem.id}/qr?download=1`}
-              className="w-full min-h-[44px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center justify-center gap-1.5"
+            <LumenButton
+              fullWidth
+              compact
+              onClick={() => {
+                const a = document.createElement('a');
+                a.href = `/api/items/${qrItem.id}/qr?download=1`;
+                a.download = `lendloop-${qrItem.id}`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+              }}
             >
               <Download size={14} />
               <span>Download QR</span>
-            </a>
+            </LumenButton>
           </div>
         </div>
       )}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Camera, Loader2 } from 'lucide-react';
 import jsQR from 'jsqr';
+import { LumenButton } from './LumenButton.jsx';
 
 function extractItemCode(rawText) {
   const text = String(rawText || '').trim();
@@ -152,13 +153,9 @@ export function QrScannerModal({ open, onClose, onCode }) {
           {error && (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#171717] gap-3">
               <p className="text-sm text-[#FAFAFA] font-medium">{error}</p>
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[44px] px-5 rounded-[8px] bg-white text-[#171717] text-xs font-semibold cursor-pointer"
-              >
+              <LumenButton surface="dark" compact onClick={onClose}>
                 Type code instead
-              </button>
+              </LumenButton>
             </div>
           )}
         </div>

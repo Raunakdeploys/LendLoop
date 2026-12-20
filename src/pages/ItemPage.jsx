@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Camera,
@@ -19,6 +19,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { VoiceNoteButton } from '../components/VoiceNoteButton.jsx';
 import { apiFetch } from '../lib/api.js';
@@ -111,7 +112,7 @@ function IdentifyForm({ onSuccess }) {
           placeholder="e.g. TIU24018"
           value={studentId}
           onChange={(e) => setStudentId(e.target.value)}
-          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#059669]"
         />
       </div>
       {needsName && (
@@ -123,7 +124,7 @@ function IdentifyForm({ onSuccess }) {
             placeholder="e.g. Priya Sharma"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
           />
         </div>
       )}
@@ -138,7 +139,7 @@ function IdentifyForm({ onSuccess }) {
           placeholder="••••"
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-base font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-base font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-[#059669]"
         />
       </div>
       {!needsName && (
@@ -155,20 +156,17 @@ function IdentifyForm({ onSuccess }) {
           {error}
         </div>
       )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full min-h-[48px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
-      >
+      <LumenButton type="submit" fullWidth disabled={busy}>
         {busy && <Loader2 size={16} className="animate-spin" />}
         <span>{needsName ? 'Create profile & continue' : 'Continue'}</span>
-      </button>
+      </LumenButton>
     </form>
   );
 }
 
 export function ItemPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user, adminStatus, setLoopScore, refreshMe } = useAuth();
   const [item, setItem] = useState(null);
   const [requirePhotos, setRequirePhotos] = useState(true);
@@ -433,7 +431,7 @@ export function ItemPage() {
         </Link>
 
         {loading && !item ? (
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-8 animate-pulse space-y-4">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-8 space-y-4">
             <div className="h-4 w-24 bg-slate-100 rounded" />
             <div className="h-8 w-2/3 bg-slate-100 rounded" />
             <div className="h-24 w-full bg-slate-100 rounded-xl" />
@@ -442,15 +440,12 @@ export function ItemPage() {
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-8 text-center">
             <p className="text-lg font-semibold text-[#0F172A]">Item not found</p>
             <p className="text-sm text-[#64748B] mt-1 mb-5">{loadError}</p>
-            <Link
-              to="/"
-              className="inline-flex items-center justify-center min-h-[48px] px-6 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-sm font-semibold"
-            >
+            <LumenButton onClick={() => navigate('/')}>
               Enter another code
-            </Link>
+            </LumenButton>
           </div>
         ) : item ? (
-          <div className="space-y-5 animate-rise-in">
+          <div className="space-y-5">
             {/* Item header card */}
             <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
@@ -566,13 +561,20 @@ export function ItemPage() {
                       </button>
                     </div>
                     <div className="flex flex-wrap justify-center sm:justify-start gap-2">
-                      <a
-                        href={`/api/items/${item.id}/qr?download=1`}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold"
+                      <LumenButton
+                        compact
+                        onClick={() => {
+                          const a = document.createElement('a');
+                          a.href = `/api/items/${item.id}/qr?download=1`;
+                          a.download = `lendloop-${item.id}`;
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+                        }}
                       >
                         <Download size={14} />
                         <span>Download QR</span>
-                      </a>
+                      </LumenButton>
                     </div>
                   </div>
                 </div>
@@ -581,7 +583,7 @@ export function ItemPage() {
 
             {/* Post-return confirmation with animated Loop Score */}
             {returnDone && (
-              <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-xl p-6 sm:p-7 space-y-5">
+              <div className="bg-gradient-to-br from-slate-900 to-emerald-950 text-white rounded-xl p-6 sm:p-7 space-y-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 text-white text-sm font-semibold mb-1">
@@ -664,25 +666,19 @@ export function ItemPage() {
                 )}
 
                 <div className="flex flex-wrap gap-3 pt-1">
-                  <Link
-                    to="/me"
-                    className="min-h-[44px] px-5 rounded-xl bg-white text-[#0F172A] text-sm font-semibold inline-flex items-center justify-center"
-                  >
+                  <LumenButton onClick={() => navigate('/me')}>
                     View my loans
-                  </Link>
-                  <Link
-                    to="/"
-                    className="min-h-[44px] px-5 rounded-xl bg-white/10 text-white text-sm font-semibold inline-flex items-center justify-center"
-                  >
+                  </LumenButton>
+                  <LumenButton surface="dark" onClick={() => navigate('/')}>
                     Browse gear
-                  </Link>
+                  </LumenButton>
                 </div>
               </div>
             )}
 
             {/* Post-borrow confirmation */}
             {borrowDone && (
-              <div className="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-xl p-6 space-y-3">
+              <div className="bg-gradient-to-br from-slate-900 to-emerald-950 text-white rounded-xl p-6 space-y-3">
                 <div className="flex items-center gap-2 text-white text-sm font-semibold">
                   <CheckCircle2 size={18} />
                   <span>Checked out to you</span>
@@ -695,19 +691,13 @@ export function ItemPage() {
                   {borrowDone.estimatedFee > 0 ? ` · Estimated charge: ₹${borrowDone.estimatedFee} (pay owner directly)` : ''}
                   . Scan this same sticker again when you bring it back.
                 </p>
-                <div className="pt-1 flex gap-3">
-                  <Link
-                    to="/me"
-                    className="min-h-[44px] px-5 rounded-xl bg-white text-[#0F172A] text-sm font-semibold inline-flex items-center justify-center"
-                  >
+                <div className="pt-1 flex flex-wrap gap-3">
+                  <LumenButton onClick={() => navigate('/me')}>
                     My active loans
-                  </Link>
-                  <Link
-                    to="/wall"
-                    className="min-h-[44px] px-5 rounded-xl bg-white/10 text-white text-sm font-semibold inline-flex items-center justify-center"
-                  >
+                  </LumenButton>
+                  <LumenButton surface="dark" onClick={() => navigate('/wall')}>
                     Live status
-                  </Link>
+                  </LumenButton>
                 </div>
               </div>
             )}
@@ -777,15 +767,10 @@ export function ItemPage() {
                         {actionError}
                       </div>
                     )}
-                    <button
-                      type="button"
-                      onClick={handleAcquireHold}
-                      disabled={holdBusy}
-                      className="w-full min-h-[52px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
-                    >
-                      {holdBusy ? <Loader2 size={18} className="animate-spin" /> : <Lock size={18} />}
+                    <LumenButton fullWidth disabled={holdBusy} onClick={handleAcquireHold}>
+                      {holdBusy ? <Loader2 size={17} className="animate-spin" /> : <Lock size={17} />}
                       <span>{holdBusy ? 'Locking item…' : 'Hold & start borrowing'}</span>
-                    </button>
+                    </LumenButton>
                   </div>
                 ) : (
                   <form onSubmit={handleBorrow} className="space-y-5">
@@ -838,8 +823,8 @@ export function ItemPage() {
                             onClick={() => setDurationChoice(opt.id)}
                             className={`min-h-[48px] px-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
                               durationChoice === opt.id
-                                ? 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 border-[#2563EB]'
-                                : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#2563EB]'
+                                ? 'bg-[#059669] hover:bg-[#047857] text-white shadow-sm shadow-emerald-600/20 border-[#059669]'
+                                : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#059669]'
                             }`}
                           >
                             {opt.label}
@@ -917,7 +902,7 @@ export function ItemPage() {
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           disabled={compressing}
-                          className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#2563EB] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
+                          className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#059669] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
                         >
                           {compressing ? (
                             <Loader2 size={22} className="animate-spin text-[#64748B]" />
@@ -938,14 +923,10 @@ export function ItemPage() {
                       </div>
                     )}
 
-                    <button
-                      type="submit"
-                      disabled={submitting || compressing}
-                      className="w-full min-h-[52px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
-                    >
-                      {submitting && <Loader2 size={18} className="animate-spin" />}
+                    <LumenButton type="submit" fullWidth disabled={submitting || compressing}>
+                      {submitting && <Loader2 size={17} className="animate-spin" />}
                       <span>{submitting ? 'Claiming item…' : 'Confirm borrow'}</span>
-                    </button>
+                    </LumenButton>
                   </form>
                 )}
               </div>
@@ -981,8 +962,8 @@ export function ItemPage() {
                                 ? 'bg-red-700 text-white border-red-700'
                                 : opt.id === 'MINOR_ISSUE'
                                 ? 'bg-amber-600 text-white border-amber-600'
-                                : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 border-[#2563EB]'
-                              : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#2563EB]'
+                                : 'bg-[#059669] hover:bg-[#047857] text-white shadow-sm shadow-emerald-600/20 border-[#059669]'
+                              : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#059669]'
                           }`}
                         >
                           {opt.label}
@@ -1016,7 +997,7 @@ export function ItemPage() {
                       placeholder="Speak in English, Hindi, or Bengali — or type a quick note"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
-                      className="w-full p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                      className="w-full p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
                     />
                     {voiceHint && (
                       <p className="mt-1 text-xs text-[#64748B]">
@@ -1062,7 +1043,7 @@ export function ItemPage() {
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={compressing}
-                        className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#2563EB] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
+                        className="w-full min-h-[112px] rounded-xl border-2 border-dashed border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#059669] flex flex-col items-center justify-center gap-2 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer"
                       >
                         {compressing ? (
                           <Loader2 size={22} className="animate-spin text-[#64748B]" />
@@ -1080,14 +1061,10 @@ export function ItemPage() {
                     </div>
                   )}
 
-                  <button
-                    type="submit"
-                    disabled={submitting || compressing}
-                    className="w-full min-h-[52px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
-                  >
-                    {submitting && <Loader2 size={18} className="animate-spin" />}
+                  <LumenButton type="submit" fullWidth disabled={submitting || compressing}>
+                    {submitting && <Loader2 size={17} className="animate-spin" />}
                     <span>{submitting ? 'Checking photo…' : 'Return item'}</span>
-                  </button>
+                  </LumenButton>
                 </form>
               </div>
             )}

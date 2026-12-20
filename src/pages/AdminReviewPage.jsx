@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { apiFetch } from '../lib/api.js';
 import { conditionLabel, formatDateTime } from '../lib/format.js';
@@ -72,7 +73,7 @@ export function AdminReviewPage() {
           Items held in maintenance ({data?.maintenanceItems?.length || 0})
         </h2>
         {loading ? (
-          <div className="h-24 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
+          <div className="h-24 rounded-xl bg-white border border-[#E2E8F0]" />
         ) : !data?.maintenanceItems?.length ? (
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 text-sm text-[#64748B]">
             All clear — no items are currently held for inspection.
@@ -93,15 +94,14 @@ export function AdminReviewPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
+                  <LumenButton
+                    compact
                     disabled={busyId === item.id}
                     onClick={() => handleResolve(item.id)}
-                    className="min-h-[44px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     {busyId === item.id ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
                     <span>Resolve, back to available</span>
-                  </button>
+                  </LumenButton>
                   <Link
                     to={`/admin/item/${item.id}`}
                     className="text-xs font-semibold text-amber-950 underline underline-offset-4"

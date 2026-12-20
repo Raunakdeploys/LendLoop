@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Copy, Download, ExternalLink, Loader2, Plus, QrCode } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { apiFetch } from '../lib/api.js';
 import { formatPriceLabel } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -58,7 +59,7 @@ function InlineStudentSignIn() {
           placeholder="e.g. TIU24018"
           value={studentId}
           onChange={(e) => setStudentId(e.target.value)}
-          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#059669]"
         />
       </div>
       {needsName && (
@@ -70,7 +71,7 @@ function InlineStudentSignIn() {
             placeholder="e.g. Rohan Das"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
           />
         </div>
       )}
@@ -84,7 +85,7 @@ function InlineStudentSignIn() {
           placeholder="••••"
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-base font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+          className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-base font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-[#059669]"
         />
       </div>
       {!needsName && (
@@ -101,19 +102,16 @@ function InlineStudentSignIn() {
           {error}
         </div>
       )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full min-h-[48px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
-      >
+      <LumenButton type="submit" fullWidth disabled={busy}>
         {busy && <Loader2 size={16} className="animate-spin" />}
         <span>{needsName ? 'Create profile & continue' : 'Continue'}</span>
-      </button>
+      </LumenButton>
     </form>
   );
 }
 
 export function RegisterItemPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Mouse');
@@ -215,7 +213,7 @@ export function RegisterItemPage() {
         {!user ? (
           <InlineStudentSignIn />
         ) : created ? (
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 sm:p-8 text-center space-y-6 animate-rise-in">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-6 sm:p-8 text-center space-y-6">
             <div className="inline-flex items-center gap-2 text-emerald-800 text-sm font-semibold">
               <CheckCircle2 size={18} />
               <span>Device registered &amp; QR code generated</span>
@@ -280,29 +278,18 @@ export function RegisterItemPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={handleDownloadQr}
-                className="min-h-[48px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Download size={16} />
+              <LumenButton fullWidth compact onClick={handleDownloadQr}>
+                <Download size={15} />
                 <span>Download QR</span>
-              </button>
-              <Link
-                to={`/item/${created.item.id}`}
-                className="min-h-[48px] px-4 rounded-xl border border-[#E2E8F0] bg-white text-[#0F172A] text-sm font-semibold flex items-center justify-center gap-2 hover:border-[#2563EB]"
-              >
-                <QrCode size={16} />
+              </LumenButton>
+              <LumenButton surface="light" fullWidth compact onClick={() => navigate(`/item/${created.item.id}`)}>
+                <QrCode size={15} />
                 <span>Open listing</span>
-              </Link>
-              <button
-                type="button"
-                onClick={resetForm}
-                className="min-h-[48px] px-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] text-sm font-semibold flex items-center justify-center gap-2 hover:border-[#2563EB] cursor-pointer"
-              >
-                <Plus size={16} />
+              </LumenButton>
+              <LumenButton surface="light" fullWidth compact onClick={resetForm}>
+                <Plus size={15} />
                 <span>Add another</span>
-              </button>
+              </LumenButton>
             </div>
           </div>
         ) : (
@@ -323,7 +310,7 @@ export function RegisterItemPage() {
                   placeholder="e.g. Logitech Wireless Mouse"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
                 />
               </div>
 
@@ -336,7 +323,7 @@ export function RegisterItemPage() {
                     id="reg-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
                   >
                     {CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
@@ -356,7 +343,7 @@ export function RegisterItemPage() {
                     placeholder="e.g. HackDay Table 4 / Hostel B-204"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
                   />
                 </div>
               </div>
@@ -372,7 +359,7 @@ export function RegisterItemPage() {
                   placeholder="e.g. RMOUSE"
                   value={customCode}
                   onChange={(e) => setCustomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                  className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[#059669]"
                 />
               </div>
             </div>
@@ -386,8 +373,8 @@ export function RegisterItemPage() {
                   onClick={() => setPricingMode('FREE')}
                   className={`min-h-[64px] p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                     pricingMode === 'FREE'
-                      ? 'bg-gradient-to-br from-slate-900 to-blue-950 text-white border-[#2563EB]'
-                      : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#2563EB]'
+                      ? 'bg-gradient-to-br from-slate-900 to-emerald-950 text-white border-[#059669]'
+                      : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#059669]'
                   }`}
                 >
                   <p className="text-sm font-bold">Free</p>
@@ -400,8 +387,8 @@ export function RegisterItemPage() {
                   onClick={() => setPricingMode('PAID')}
                   className={`min-h-[64px] p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${
                     pricingMode === 'PAID'
-                      ? 'bg-gradient-to-br from-slate-900 to-blue-950 text-white border-[#2563EB]'
-                      : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#2563EB]'
+                      ? 'bg-gradient-to-br from-slate-900 to-emerald-950 text-white border-[#059669]'
+                      : 'bg-[#F8FAFC] text-[#0F172A] border-[#E2E8F0] hover:border-[#059669]'
                   }`}
                 >
                   <p className="text-sm font-bold">Paid (monetize)</p>
@@ -427,7 +414,7 @@ export function RegisterItemPage() {
                         step={1}
                         value={priceAmount}
                         onChange={(e) => setPriceAmount(e.target.value)}
-                        className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-white text-base font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                        className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-white text-base font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#059669]"
                       />
                     </div>
                     <div>
@@ -443,7 +430,7 @@ export function RegisterItemPage() {
                         step={0.5}
                         value={priceDurationHours}
                         onChange={(e) => setPriceDurationHours(e.target.value)}
-                        className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-white text-base font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                        className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-white text-base font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-[#059669]"
                       />
                     </div>
                   </div>
@@ -474,7 +461,7 @@ export function RegisterItemPage() {
                   maxLength={80}
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
-                  className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                  className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -490,7 +477,7 @@ export function RegisterItemPage() {
                     placeholder="you@college.edu"
                     value={ownerEmail}
                     onChange={(e) => setOwnerEmail(e.target.value)}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
                   />
                 </div>
                 <div>
@@ -505,7 +492,7 @@ export function RegisterItemPage() {
                     placeholder="+91 98765 43210"
                     value={ownerPhone}
                     onChange={(e) => setOwnerPhone(e.target.value)}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#059669]"
                   />
                 </div>
               </div>
@@ -517,14 +504,10 @@ export function RegisterItemPage() {
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full min-h-[52px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              {submitting ? <Loader2 size={18} className="animate-spin" /> : <QrCode size={18} />}
+            <LumenButton type="submit" fullWidth disabled={submitting}>
+              {submitting ? <Loader2 size={17} className="animate-spin" /> : <QrCode size={17} />}
               <span>{submitting ? 'Generating QR code…' : 'Register & generate QR'}</span>
-            </button>
+            </LumenButton>
           </form>
         )}
       </div>

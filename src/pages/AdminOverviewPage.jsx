@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Plus, RefreshCw } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { apiFetch } from '../lib/api.js';
 import { formatDateTime, formatRelative } from '../lib/format.js';
 import { subscribeLiveEvents } from '../lib/live.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function AdminOverviewPage() {
+  const navigate = useNavigate();
   const { adminStatus } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -46,22 +48,15 @@ export function AdminOverviewPage() {
       title="Desk overview"
       subtitle="Live equipment counts, active borrows, overdue loans, and recent activity."
       actions={
-        <div className="flex items-center gap-2">
-          <Link
-            to="/admin/items?new=1"
-            className="min-h-[40px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center gap-1.5"
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <LumenButton compact onClick={() => navigate('/admin/items?new=1')}>
             <Plus size={14} />
             <span>Register item</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => load(false)}
-            className="min-h-[40px] px-4 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0F172A] flex items-center gap-1.5 hover:border-[#2563EB] cursor-pointer"
-          >
+          </LumenButton>
+          <LumenButton surface="light" compact onClick={() => load(false)}>
             <RefreshCw size={14} />
             <span>Refresh</span>
-          </button>
+          </LumenButton>
         </div>
       }
     >

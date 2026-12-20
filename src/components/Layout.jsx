@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, User, Radio, Shield, ScanLine } from 'lucide-react';
 import { LoopLogo } from './Logo.jsx';
+import { LumenButton } from './LumenButton.jsx';
 import { QrScannerModal } from './QrScannerModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -19,14 +20,14 @@ export function Layout({ children, wide = false }) {
   ];
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden flex flex-col app-textured-bg text-[#0F172A]">
       {/* Clean top bar with prominent primary action */}
       <header className="no-print sticky top-0 z-30 w-full bg-white/95 backdrop-blur-sm border-b border-[#E2E8F0]">
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6 lg:gap-8 min-w-0">
             <Link
               to="/"
-              className="flex items-center gap-2.5 text-[16px] font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2563EB]"
+              className="flex items-center gap-2.5 text-[16px] font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#059669]"
             >
               <LoopLogo size={28} />
               <span>LENDLOOP</span>
@@ -39,9 +40,9 @@ export function Layout({ children, wide = false }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`px-3.5 py-2 rounded-lg whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+                    className={`px-3.5 py-2 rounded-lg whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] ${
                       active
-                        ? 'bg-[#EFF6FF] text-[#1D4ED8] font-semibold'
+                        ? 'bg-[#ECFDF5] text-[#047857] font-semibold'
                         : 'text-[#475569] font-medium hover:text-[#0F172A] hover:bg-[#F1F5F9]'
                     }`}
                   >
@@ -62,14 +63,13 @@ export function Layout({ children, wide = false }) {
                 <span>{user.firstName}</span>
               </Link>
             )}
-            <button
-              type="button"
+            <LumenButton
+              compact
               onClick={() => setScannerOpen(true)}
-              className="min-h-[40px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-sm shadow-blue-600/20 inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
             >
-              <ScanLine size={16} strokeWidth={2.2} />
+              <ScanLine size={15} strokeWidth={2.2} />
               <span>Scan QR</span>
-            </button>
+            </LumenButton>
           </div>
         </div>
       </header>
@@ -82,9 +82,9 @@ export function Layout({ children, wide = false }) {
         <div className="max-w-7xl mx-auto px-8 py-5 flex items-center justify-between text-[13px] text-[#64748B]">
           <span>LENDLOOP · Simple, photo-verified gear sharing</span>
           <div className="flex items-center gap-6">
-            <Link to="/register" className="hover:text-[#2563EB] font-medium transition-colors">List your gear</Link>
-            <Link to="/wall" className="hover:text-[#2563EB] font-medium transition-colors">Live Status</Link>
-            <Link to="/admin/stickers" className="hover:text-[#2563EB] font-medium transition-colors">Print QR Labels</Link>
+            <Link to="/register" className="hover:text-[#059669] font-medium transition-colors">List your gear</Link>
+            <Link to="/wall" className="hover:text-[#059669] font-medium transition-colors">Live Status</Link>
+            <Link to="/admin/stickers" className="hover:text-[#059669] font-medium transition-colors">Print QR Labels</Link>
           </div>
         </div>
       </footer>
@@ -104,7 +104,7 @@ export function Layout({ children, wide = false }) {
             key={to}
             to={to}
             className={`flex flex-col items-center justify-center min-h-[48px] text-[11px] transition-colors ${
-              active ? 'text-[#2563EB] font-semibold' : 'text-[#64748B] font-medium'
+              active ? 'text-[#059669] font-semibold' : 'text-[#64748B] font-medium'
             }`}
           >
             <Icon size={19} strokeWidth={active ? 2.2 : 1.7} />

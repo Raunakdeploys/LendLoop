@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { LoopLogo } from '../components/Logo.jsx';
 import { apiFetch } from '../lib/api.js';
 import { formatPriceLabel } from '../lib/format.js';
@@ -23,14 +24,10 @@ export function AdminStickersPage() {
       title="Printable QR stickers"
       subtitle="3-column print-ready sheet. Cut along the dashed border and tape onto each item."
       actions={
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="min-h-[42px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-        >
+        <LumenButton compact onClick={() => window.print()}>
           <Printer size={15} />
           <span>Print sheet</span>
-        </button>
+        </LumenButton>
       }
     >
       {loading ? (

@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, Copy, Download, ExternalLink, Plus, Search, QrCode, X, Loader2 } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { apiFetch } from '../lib/api.js';
 import { formatPriceLabel, statusLabel } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function AdminItemsPage() {
+  const navigate = useNavigate();
   const { adminStatus } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState([]);
@@ -114,14 +116,10 @@ export function AdminItemsPage() {
       title="Inventory"
       subtitle="Add equipment, preview QR codes, and open photo-evidence histories."
       actions={
-        <button
-          type="button"
-          onClick={() => setShowAdd((v) => !v)}
-          className="min-h-[42px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-        >
+        <LumenButton compact onClick={() => setShowAdd((v) => !v)}>
           <Plus size={15} />
           <span>Add item</span>
-        </button>
+        </LumenButton>
       }
     >
       {showAdd && (
@@ -218,14 +216,10 @@ export function AdminItemsPage() {
           </div>
           {error && <p className="text-xs text-red-700 font-medium">{error}</p>}
           <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[44px] px-5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center gap-2 cursor-pointer"
-            >
+            <LumenButton type="submit" compact disabled={saving}>
               {saving && <Loader2 size={14} className="animate-spin" />}
               <span>Save item</span>
-            </button>
+            </LumenButton>
           </div>
         </form>
       )}
@@ -390,19 +384,25 @@ export function AdminItemsPage() {
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <a
-                href={`/api/items/${qrItem.id}/qr?download=1`}
-                className="min-h-[44px] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A] text-xs font-semibold flex items-center justify-center gap-1.5"
+              <LumenButton
+                surface="light"
+                fullWidth
+                compact
+                onClick={() => {
+                  const a = document.createElement('a');
+                  a.href = `/api/items/${qrItem.id}/qr?download=1`;
+                  a.download = `lendloop-${qrItem.id}`;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                }}
               >
                 <Download size={14} />
                 <span>Download</span>
-              </a>
-              <Link
-                to={`/item/${qrItem.id}`}
-                className="min-h-[44px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm shadow-blue-600/20 text-xs font-semibold flex items-center justify-center"
-              >
+              </LumenButton>
+              <LumenButton fullWidth compact onClick={() => navigate(`/item/${qrItem.id}`)}>
                 Open page
-              </Link>
+              </LumenButton>
             </div>
           </div>
         </div>

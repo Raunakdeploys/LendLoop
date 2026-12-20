@@ -19,6 +19,7 @@
     "cf:tail": "cf observability tail"
   },
   "dependencies": {
+    "@designcodeio/threeui": "^1.2.0",
     "@google/genai": "^2.4.0",
     "@tailwindcss/cli": "^4.3.5",
     "cookie-parser": "^1.4.7",

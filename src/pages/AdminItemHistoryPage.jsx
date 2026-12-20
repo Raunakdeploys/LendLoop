@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { apiFetch } from '../lib/api.js';
 import { conditionLabel, formatDateTime, statusLabel } from '../lib/format.js';
@@ -9,6 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 export function AdminItemHistoryPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { adminStatus } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,25 +51,17 @@ export function AdminItemHistoryPage() {
       title={item ? `${item.name} (${item.id})` : `Item ${id}`}
       subtitle={item ? `${item.category} · ${item.location} · Status: ${statusLabel(item.status)}` : 'Photo evidence timeline'}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {item?.status === 'MAINTENANCE' && (
-            <button
-              type="button"
-              disabled={resolving}
-              onClick={handleResolve}
-              className="min-h-[40px] px-4 rounded-xl bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
+            <LumenButton compact disabled={resolving} onClick={handleResolve}>
               <CheckCircle2 size={14} />
               <span>Resolve to available</span>
-            </button>
+            </LumenButton>
           )}
-          <Link
-            to="/admin/items"
-            className="min-h-[40px] px-4 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0F172A] flex items-center gap-1.5"
-          >
+          <LumenButton surface="light" compact onClick={() => navigate('/admin/items')}>
             <ArrowLeft size={14} />
             <span>Inventory</span>
-          </Link>
+          </LumenButton>
         </div>
       }
     >

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@designcodeio/threeui/style.css";
 
 @theme {
   --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -7,17 +8,103 @@
 
   --color-navy: #0F172A;
   --color-navy-soft: #1E293B;
-  --color-brand: #2563EB;
-  --color-brand-hover: #1D4ED8;
+  --color-brand: #059669;
+  --color-brand-hover: #047857;
   --color-canvas: #F8FAFC;
   --color-slate-muted: #64748B;
   --color-border-hair: #E2E8F0;
 }
 
+/* ThreeUI RectangleButtons (lumen-cta-ghost) framing adapters */
+.shader-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 3px;
+  min-height: 51px;
+  max-width: 100%;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #064e3b 0%, #052e2b 48%, #0b0821 100%);
+  box-shadow: 0 8px 22px -8px rgba(5, 150, 105, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.shader-frame .lumen-cta {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  background: transparent;
+}
+
+.shader-frame--bare {
+  padding: 0;
+  min-height: 45px;
+  background: rgba(6, 78, 59, 0.28);
+  box-shadow: none;
+}
+
+.shader-frame--light {
+  padding: 0;
+  min-height: 45px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.shader-frame--light .lumen-cta__button--ghost {
+  color: #0F172A;
+  background: rgba(15, 23, 42, 0.035);
+  outline-color: rgba(15, 23, 42, 0.16);
+}
+
+.shader-frame--light .lumen-cta__button--ghost:hover:not(:disabled) {
+  background: rgba(5, 150, 105, 0.08);
+  outline-color: rgba(5, 150, 105, 0.42);
+}
+
+.shader-frame--light .lumen-cta__button--ghost .lumen-cta__ring {
+  border-color: rgba(5, 150, 105, 0.78);
+}
+
+.shader-frame--full {
+  display: flex;
+  width: 100%;
+}
+
+.shader-frame--full .lumen-cta__button {
+  width: 100%;
+  justify-content: center;
+}
+
+.shader-frame--compact {
+  min-height: 40px;
+}
+
+.shader-frame--compact .lumen-cta__button {
+  height: 36px;
+  padding: 0 18px;
+  font-size: 13px;
+  gap: 7px;
+}
+
+.shader-frame--compact.shader-frame--light,
+.shader-frame--compact.shader-frame--bare {
+  min-height: 36px;
+}
+
+.app-textured-bg {
+  background-color: #F4F6F5;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23grain)' opacity='0.045'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 0%, rgba(5, 150, 105, 0.06) 0%, transparent 55%),
+    radial-gradient(rgba(15, 23, 42, 0.065) 1px, transparent 1px);
+  background-size: 180px 180px, 100% 100%, 24px 24px;
+  background-position: 0 0, 0 0, 0 0;
+}
+
 @layer base {
   html, body {
     font-family: var(--font-sans);
-    background-color: #F8FAFC;
+    background-color: #F4F6F5;
     color: #0F172A;
     scroll-behavior: smooth;
     overflow-x: hidden;
@@ -29,7 +116,7 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: #2563EB;
+    outline-color: #059669;
   }
 }
 
@@ -75,8 +162,10 @@
     margin: 10mm;
   }
 
-  body {
+  body,
+  .app-textured-bg {
     background: #FFFFFF !important;
+    background-image: none !important;
     color: #000000 !important;
   }
 

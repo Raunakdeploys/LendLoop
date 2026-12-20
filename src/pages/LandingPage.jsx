@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { QrScannerModal } from '../components/QrScannerModal.jsx';
 import { apiFetch } from '../lib/api.js';
 import { subscribeLiveEvents } from '../lib/live.js';
@@ -24,9 +25,9 @@ function getCategoryStyle(category) {
     return {
       bucket: 'Chargers',
       Icon: Zap,
-      bg: 'bg-blue-50',
-      iconColor: 'text-blue-600',
-      ring: 'bg-blue-100/80',
+      bg: 'bg-teal-50',
+      iconColor: 'text-teal-600',
+      ring: 'bg-teal-100/80',
     };
   }
   if (key.includes('power')) {
@@ -173,31 +174,24 @@ export function LandingPage() {
   return (
     <Layout wide>
       {/* Focused welcome & quick actions */}
-      <section className="rounded-2xl bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 text-white p-6 sm:p-8 shadow-sm shadow-blue-900/10 mb-7">
+      <section className="rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-600 to-teal-700 text-white p-6 sm:p-8 mb-7">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
               Borrow shared gear in seconds.
             </h1>
-            <p className="text-blue-100 text-sm sm:text-[15px] mt-2 leading-relaxed">
+            <p className="text-emerald-100 text-sm sm:text-[15px] mt-2 leading-relaxed">
               Scan a sticker or tap an item below to lock it for 2 minutes while you check out.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setScannerOpen(true)}
-                className="min-h-[46px] px-5 rounded-xl bg-white hover:bg-blue-50 text-blue-700 text-sm font-bold shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
-              >
-                <ScanLine size={18} strokeWidth={2.2} />
+              <LumenButton onClick={() => setScannerOpen(true)}>
+                <ScanLine size={17} strokeWidth={2.2} />
                 <span>Scan QR sticker</span>
-              </button>
-              <Link
-                to="/register"
-                className="min-h-[46px] px-5 rounded-xl bg-blue-500/35 hover:bg-blue-500/50 border border-white/30 text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors"
-              >
-                <Plus size={18} strokeWidth={2.2} />
+              </LumenButton>
+              <LumenButton surface="dark" onClick={() => navigate('/register')}>
+                <Plus size={17} strokeWidth={2.2} />
                 <span>List your gear</span>
-              </Link>
+              </LumenButton>
             </div>
           </div>
 
@@ -218,22 +212,19 @@ export function LandingPage() {
                     setCode(e.target.value.toUpperCase());
                     if (codeError) setCodeError('');
                   }}
-                  className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-white text-slate-900 font-mono text-sm placeholder:text-slate-400 placeholder:font-sans focus:outline-none focus:ring-2 focus:ring-blue-200"
+                  className="w-full min-h-[44px] pl-9 pr-3 rounded-xl bg-white text-slate-900 font-mono text-sm placeholder:text-slate-400 placeholder:font-sans focus:outline-none focus:ring-2 focus:ring-emerald-200"
                 />
               </div>
-              <button
-                type="submit"
-                className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-              >
+              <LumenButton type="submit" compact>
                 <span>Open</span>
-                <ArrowRight size={15} />
-              </button>
+                <ArrowRight size={14} />
+              </LumenButton>
             </form>
             {codeError && (
               <p className="text-xs text-amber-200 font-medium">{codeError}</p>
             )}
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-[13px] text-blue-100 font-medium">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-[13px] text-emerald-100 font-medium">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 <span className="tabular-nums">{loading ? '—' : readyCount} ready</span>
@@ -248,7 +239,7 @@ export function LandingPage() {
                 <span className="w-2 h-2 rounded-full bg-sky-300" />
                 <span className="tabular-nums">{loading ? '—' : borrowedCount} borrowed</span>
               </span>
-              <Link to="/wall" className="underline underline-offset-4 text-white hover:text-blue-100">
+              <Link to="/wall" className="underline underline-offset-4 text-white hover:text-emerald-100">
                 Live status
               </Link>
             </div>
@@ -296,7 +287,7 @@ export function LandingPage() {
               onClick={() => setOnlyFree((v) => !v)}
               className={`min-h-[36px] px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                 onlyFree
-                  ? 'bg-blue-50 text-blue-700 border-blue-300'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                   : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#94A3B8]'
               }`}
             >
@@ -308,7 +299,7 @@ export function LandingPage() {
         {loading ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {Array.from({ length: 8 }).map((_, idx) => (
-              <div key={idx} className="rounded-2xl bg-white border border-[#E2E8F0] p-3 animate-pulse">
+              <div key={idx} className="rounded-2xl bg-white border border-[#E2E8F0] p-3">
                 <div className="aspect-[4/3] w-full rounded-xl bg-slate-100" />
                 <div className="mt-3 h-4 w-3/4 rounded bg-slate-100" />
                 <div className="mt-2 h-3 w-1/2 rounded bg-slate-100" />
@@ -319,17 +310,18 @@ export function LandingPage() {
           <div className="rounded-2xl bg-white border border-[#E2E8F0] py-16 px-6 text-center">
             <p className="text-base font-semibold text-[#0F172A]">No gear matches these filters</p>
             <p className="text-sm text-[#64748B] mt-1">Try switching back to All categories or turning off filters.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setCategoryFilter('All');
-                setOnlyReady(false);
-                setOnlyFree(false);
-              }}
-              className="mt-4 min-h-[40px] px-5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold cursor-pointer"
-            >
-              Show all gear
-            </button>
+            <div className="mt-4 flex justify-center">
+              <LumenButton
+                compact
+                onClick={() => {
+                  setCategoryFilter('All');
+                  setOnlyReady(false);
+                  setOnlyFree(false);
+                }}
+              >
+                Show all gear
+              </LumenButton>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -350,7 +342,7 @@ export function LandingPage() {
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : item.status === 'MAINTENANCE'
                 ? 'bg-orange-50 text-orange-800 border-orange-200'
-                : 'bg-blue-50 text-blue-700 border-blue-200';
+                : 'bg-slate-100 text-slate-700 border-slate-300';
 
               const dotStyle = item.isOverdue
                 ? 'bg-red-500'
@@ -360,16 +352,16 @@ export function LandingPage() {
                 ? 'bg-emerald-500'
                 : item.status === 'MAINTENANCE'
                 ? 'bg-orange-500'
-                : 'bg-blue-500';
+                : 'bg-slate-500';
 
               return (
                 <Link
                   key={item.id}
                   to={`/item/${item.id}`}
-                  className="group min-w-0 flex flex-col rounded-2xl bg-white border border-[#E2E8F0] hover:border-blue-300 hover:shadow-md hover:shadow-blue-900/5 p-3 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
+                  className="min-w-0 flex flex-col rounded-2xl bg-white border border-[#E2E8F0] p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669]"
                 >
                   <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl ${cat.bg} flex items-center justify-center`}>
-                    <div className={`w-16 h-16 rounded-2xl ${cat.ring} flex items-center justify-center transition-transform duration-200 group-hover:scale-105`}>
+                    <div className={`w-16 h-16 rounded-2xl ${cat.ring} flex items-center justify-center`}>
                       <Icon size={32} strokeWidth={1.7} className={cat.iconColor} aria-hidden="true" />
                     </div>
                     <span className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeStyle}`}>
@@ -392,7 +384,7 @@ export function LandingPage() {
                     <div className="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-slate-100">
                       <span className={`text-[13px] font-semibold tabular-nums truncate ${
                         item.status === 'BORROWED'
-                          ? 'text-blue-700'
+                          ? 'text-slate-700'
                           : isHeldNow
                           ? 'text-amber-800'
                           : item.pricingMode === 'PAID'
@@ -406,7 +398,7 @@ export function LandingPage() {
                           : formatPriceLabel(item)}
                       </span>
                       <span className={`text-xs font-semibold shrink-0 inline-flex items-center gap-0.5 ${
-                        isReady ? 'text-blue-600 group-hover:translate-x-0.5 transition-transform' : 'text-[#64748B]'
+                        isReady ? 'text-emerald-600' : 'text-[#64748B]'
                       }`}>
                         {isReady ? 'Borrow' : 'View'}
                         <ArrowRight size={13} />

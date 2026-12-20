@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Clock, Lock, Trophy, AlertTriangle, Wrench } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
+import { LumenButton } from '../components/LumenButton.jsx';
 import { apiFetch } from '../lib/api.js';
 import { subscribeLiveEvents } from '../lib/live.js';
 import { formatCountdown, formatHoldCountdown, formatPriceLabel, formatTime } from '../lib/format.js';
@@ -12,7 +13,7 @@ function SectionGroup({ title, subtitle, count, tone = 'slate', items, now, kind
   const toneMap = {
     red: 'text-red-700 bg-red-50 border-red-200',
     amber: 'text-amber-800 bg-amber-50 border-amber-200',
-    blue: 'text-blue-700 bg-blue-50 border-blue-200',
+    blue: 'text-emerald-700 bg-emerald-50 border-emerald-200',
     emerald: 'text-emerald-700 bg-emerald-50 border-emerald-200',
     orange: 'text-orange-800 bg-orange-50 border-orange-200',
   };
@@ -43,16 +44,16 @@ function SectionGroup({ title, subtitle, count, tone = 'slate', items, now, kind
             : isHeld
             ? 'border-amber-300 bg-amber-50/40'
             : isBorrowed
-            ? 'border-blue-200 bg-white'
+            ? 'border-slate-300 bg-white'
             : isMaint
             ? 'border-orange-200 bg-orange-50/30'
-            : 'border-[#E2E8F0] bg-white hover:border-emerald-300';
+            : 'border-[#E2E8F0] bg-white';
 
           return (
             <Link
               key={item.id}
               to={`/item/${item.id}`}
-              className={`group rounded-2xl border p-4 transition-all hover:shadow-sm flex flex-col justify-between gap-3 ${cardClass}`}
+              className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 ${cardClass}`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
@@ -68,7 +69,7 @@ function SectionGroup({ title, subtitle, count, tone = 'slate', items, now, kind
                     </span>
                   )}
                   {isBorrowed && (
-                    <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
                       <Clock size={13} /> Borrowed
                     </span>
                   )}
@@ -94,7 +95,7 @@ function SectionGroup({ title, subtitle, count, tone = 'slate', items, now, kind
                 {isOverdue || isBorrowed ? (
                   <>
                     <span className="font-medium text-[#334155]">With {item.borrowerFirstName}</span>
-                    <span className={`font-mono font-semibold tabular-nums ${isOverdue ? 'text-red-700' : 'text-blue-700'}`}>
+                    <span className={`font-mono font-semibold tabular-nums ${isOverdue ? 'text-red-700' : 'text-slate-700'}`}>
                       {isOverdue ? formatCountdown(item.expectedReturnAt, now) : `Due ${formatTime(item.expectedReturnAt)}`}
                     </span>
                   </>
@@ -108,7 +109,7 @@ function SectionGroup({ title, subtitle, count, tone = 'slate', items, now, kind
                     <span className={`font-semibold ${item.pricingMode === 'PAID' ? 'text-[#0F172A]' : 'text-emerald-700'}`}>
                       {formatPriceLabel(item)}
                     </span>
-                    <span className="inline-flex items-center gap-0.5 font-semibold text-blue-600 group-hover:translate-x-0.5 transition-transform">
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-600">
                       {kind === 'ready' ? 'Borrow' : 'Open'} <ArrowRight size={13} />
                     </span>
                   </>
@@ -123,6 +124,7 @@ function SectionGroup({ title, subtitle, count, tone = 'slate', items, now, kind
 }
 
 export function WallPage() {
+  const navigate = useNavigate();
   const [wall, setWall] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [error, setError] = useState('');
@@ -184,7 +186,7 @@ export function WallPage() {
   const summaryTiles = [
     { id: 'READY', label: 'Ready now', value: stats ? readyItems.length : '—', color: 'text-emerald-700', ring: 'border-emerald-200 bg-emerald-50/50' },
     { id: 'HELD', label: 'On hold', value: stats ? heldItems.length : '—', color: 'text-amber-700', ring: 'border-amber-200 bg-amber-50/50' },
-    { id: 'OUT', label: 'Checked out', value: stats ? overdueItems.length + borrowedItems.length : '—', color: overdueItems.length > 0 ? 'text-red-700' : 'text-blue-700', ring: overdueItems.length > 0 ? 'border-red-200 bg-red-50/50' : 'border-blue-200 bg-blue-50/50' },
+    { id: 'OUT', label: 'Checked out', value: stats ? overdueItems.length + borrowedItems.length : '—', color: overdueItems.length > 0 ? 'text-red-700' : 'text-emerald-700', ring: overdueItems.length > 0 ? 'border-red-200 bg-red-50/50' : 'border-emerald-200 bg-emerald-50/50' },
     { id: 'ALL', label: 'On-time rate', value: stats && stats.onTimePct !== null ? `${stats.onTimePct}%` : '—', color: 'text-[#0F172A]', ring: 'border-[#E2E8F0] bg-white' },
   ];
 
@@ -205,13 +207,10 @@ export function WallPage() {
           </p>
         </div>
 
-        <Link
-          to="/"
-          className="min-h-[42px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm shadow-blue-600/20 self-start sm:self-auto"
-        >
+        <LumenButton compact onClick={() => navigate('/')} className="self-start sm:self-auto">
           <span>Browse &amp; borrow</span>
-          <ArrowRight size={15} />
-        </Link>
+          <ArrowRight size={14} />
+        </LumenButton>
       </div>
 
       {/* Clickable color-coded summary cards */}
@@ -223,8 +222,8 @@ export function WallPage() {
               key={tile.label}
               type="button"
               onClick={() => setActiveTab((prev) => (prev === tile.id ? 'ALL' : tile.id))}
-              className={`rounded-2xl border p-4 sm:p-5 text-left transition-all cursor-pointer ${tile.ring} ${
-                selected ? 'ring-2 ring-[#2563EB] ring-offset-1' : 'hover:shadow-sm'
+              className={`rounded-2xl border p-4 sm:p-5 text-left cursor-pointer ${tile.ring} ${
+                selected ? 'ring-2 ring-[#059669] ring-offset-1' : ''
               }`}
             >
               <p className="text-xs font-semibold text-[#64748B]">{tile.label}</p>
@@ -261,7 +260,7 @@ export function WallPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('ALL')}
-                className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                className="font-semibold text-[#059669] hover:underline cursor-pointer"
               >
                 Show all groups
               </button>
@@ -337,7 +336,7 @@ export function WallPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('ALL')}
-                  className="mt-3 text-xs font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                  className="mt-3 text-xs font-semibold text-[#059669] hover:underline cursor-pointer"
                 >
                   Show all items
                 </button>
@@ -379,7 +378,7 @@ export function WallPage() {
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono text-lg font-bold text-blue-700 tabular-nums">
+                    <span className="font-mono text-lg font-bold text-emerald-700 tabular-nums">
                       {entry.score}
                     </span>
                   </li>

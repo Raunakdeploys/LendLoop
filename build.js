@@ -31,6 +31,7 @@ export async function buildApp() {
     loader: {
       '.js': 'jsx',
       '.jsx': 'jsx',
+      '.css': 'empty',
       '.svg': 'dataurl',
       '.png': 'file',
       '.jpg': 'file',

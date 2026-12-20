@@ -1,7 +1,7 @@
 import React from 'react';
 
 export function LoopLogo({ size = 28, dark = false }) {
-  const bg = dark ? '#3B82F6' : '#2563EB';
+  const bg = dark ? '#10B981' : '#059669';
   const stroke = '#FFFFFF';
   return (
     <svg

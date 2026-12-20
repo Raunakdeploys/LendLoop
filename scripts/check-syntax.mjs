@@ -49,7 +49,7 @@ if (fs.existsSync(mainEntry)) {
       format: 'esm',
       target: ['es2022'],
       jsx: 'automatic',
-      loader: { '.js': 'jsx', '.jsx': 'jsx', '.jpg': 'empty', '.png': 'empty', '.svg': 'dataurl' },
+      loader: { '.js': 'jsx', '.jsx': 'jsx', '.css': 'empty', '.jpg': 'empty', '.png': 'empty', '.svg': 'dataurl' },
       logLevel: 'silent',
     });
   } catch (err) {
