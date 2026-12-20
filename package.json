@@ -1,0 +1,44 @@
+{
+  "name": "lendloop",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node build.js && node server/index.js",
+    "build": "node build.js",
+    "start": "node server/index.js",
+    "preview": "node server/index.js",
+    "clean": "rm -rf dist",
+    "lint": "node scripts/check-syntax.mjs",
+    "test:race": "node scripts/race-test.mjs",
+    "cf:auth": "cf auth login",
+    "cf:preflight": "node scripts/cf-preflight.mjs",
+    "cf:build": "npm run build && cf build",
+    "cf:check": "npm run build && cf deploy --dry-run",
+    "cf:deploy": "npm run build && cf deploy",
+    "cf:tail": "cf observability tail"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "@tailwindcss/cli": "^4.3.5",
+    "cookie-parser": "^1.4.7",
+    "date-fns": "^4.4.0",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "jsqr": "^1.4.0",
+    "lucide-react": "^0.546.0",
+    "multer": "^2.5.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "react-router-dom": "^7.18.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.21",
+    "cf": "^1.2.0",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "wrangler": "^4.176.0"
+  }
+}

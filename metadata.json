@@ -1,0 +1,6 @@
+{
+  "name": "LENDLOOP",
+  "description": "QR-based equipment borrowing with photo evidence, AI damage checks, Loop Score, and live wall.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
