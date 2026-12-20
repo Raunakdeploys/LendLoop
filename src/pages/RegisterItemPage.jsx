@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Download, Loader2, Plus, QrCode } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Copy, Download, ExternalLink, Loader2, Plus, QrCode } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { apiFetch } from '../lib/api.js';
 import { formatPriceLabel } from '../lib/format.js';
@@ -128,6 +128,7 @@ export function RegisterItemPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   useEffect(() => {
     if (user?.name && !ownerName) {
@@ -180,12 +181,16 @@ export function RegisterItemPage() {
     if (!created?.item?.id) return;
     const ext = created.qrCode?.format === 'svg' ? 'svg' : 'png';
     const a = document.createElement('a');
-    a.href = created.qrCode?.dataUrl || `/api/items/${created.item.id}/qr?download=1`;
+    a.href = `/api/items/${created.item.id}/qr?download=1`;
     a.download = `lendloop-${created.item.id}.${ext}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
   };
+
+  const liveProductUrl = created?.item?.id
+    ? `${window.location.origin}/item/${created.item.id}`
+    : '';
 
   return (
     <Layout>
@@ -219,7 +224,7 @@ export function RegisterItemPage() {
             <div className="flex flex-col items-center gap-3">
               <div className="p-4 rounded-[8px] border border-[#E5E5E5] bg-white inline-block">
                 <img
-                  src={created.qrCode?.dataUrl || created.qrCode?.imageUrl}
+                  src={`/api/items/${created.item.id}/qr`}
                   alt={`QR code for ${created.item.name}`}
                   className="w-56 h-56 object-contain"
                 />
@@ -231,6 +236,30 @@ export function RegisterItemPage() {
               <p className="text-xs text-[#737373]">
                 {formatPriceLabel(created.item)} · {created.item.category} · {created.item.location}
               </p>
+              <div className="w-full max-w-md flex items-center justify-between gap-2 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-left">
+                <a
+                  href={liveProductUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-mono text-[#171717] underline underline-offset-2 truncate inline-flex items-center gap-1 min-w-0"
+                >
+                  <span className="truncate">{liveProductUrl}</span>
+                  <ExternalLink size={12} className="shrink-0 text-[#737373]" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(liveProductUrl).then(() => {
+                      setCopiedUrl(true);
+                      setTimeout(() => setCopiedUrl(false), 1800);
+                    }).catch(() => {});
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] hover:opacity-75 shrink-0 cursor-pointer"
+                >
+                  {copiedUrl ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{copiedUrl ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
             </div>
 
             <div className="rounded-[8px] bg-[#FAFAFA] border border-[#E5E5E5] p-4 text-left text-xs text-[#525252] space-y-1">

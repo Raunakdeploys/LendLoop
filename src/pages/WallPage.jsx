@@ -4,7 +4,7 @@ import { ArrowLeft, Trophy } from 'lucide-react';
 import { LoopLogo } from '../components/Logo.jsx';
 import { apiFetch } from '../lib/api.js';
 import { subscribeLiveEvents } from '../lib/live.js';
-import { formatCountdown, formatPriceLabel, formatTime } from '../lib/format.js';
+import { formatCountdown, formatHoldCountdown, formatPriceLabel, formatTime } from '../lib/format.js';
 
 export function WallPage() {
   const [wall, setWall] = useState(null);
@@ -31,7 +31,12 @@ export function WallPage() {
 
     const unsubscribe = subscribeLiveEvents({
       onEvent: (type) => {
-        if (type === 'wall:refresh' || type === 'overdue') {
+        if (
+          type === 'wall:refresh' ||
+          type === 'overdue' ||
+          type === 'hold:acquired' ||
+          type === 'hold:released'
+        ) {
           fetchWall();
         }
       },
@@ -137,6 +142,11 @@ export function WallPage() {
                 {stats.overdue} overdue
               </p>
             )}
+            {tile.accent && stats?.held > 0 && (
+              <p className="text-xs text-amber-300 font-medium mt-2 tabular-nums">
+                {stats.held} on hold
+              </p>
+            )}
           </div>
         ))}
       </section>
@@ -156,12 +166,15 @@ export function WallPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {(wall?.items || []).map((item) => {
               const isOverdue = item.status === 'BORROWED' && item.expectedReturnAt < now;
+              const isHeldNow = item.status === 'AVAILABLE' && Boolean(item.isHeld) && item.holdExpiresAt > now;
               return (
                 <div
                   key={item.id}
                   className={`rounded-[8px] p-5 border transition-colors ${
                     isOverdue
                       ? 'bg-red-950/40 border-red-500 animate-overdue'
+                      : isHeldNow
+                      ? 'bg-amber-950/30 border-amber-400/60'
                       : item.status === 'AVAILABLE'
                       ? 'bg-white/[0.04] border-white/10'
                       : item.status === 'MAINTENANCE'
@@ -172,9 +185,11 @@ export function WallPage() {
                   <div className="flex items-center justify-between gap-2 text-xs mb-2">
                     <span className="font-mono text-[#A3A3A3] tabular-nums">{item.id}</span>
                     <span
-                      className={`font-medium ${
+                      className={`font-medium tabular-nums ${
                         isOverdue
                           ? 'text-red-400'
+                          : isHeldNow
+                          ? 'text-amber-300'
                           : item.status === 'AVAILABLE'
                           ? 'text-emerald-400'
                           : item.status === 'MAINTENANCE'
@@ -184,6 +199,8 @@ export function WallPage() {
                     >
                       {isOverdue
                         ? 'OVERDUE'
+                        : isHeldNow
+                        ? `On hold · ${formatHoldCountdown(item.holdExpiresAt, now)}`
                         : item.status === 'AVAILABLE'
                         ? 'Available'
                         : item.status === 'MAINTENANCE'
@@ -205,6 +222,19 @@ export function WallPage() {
                         <p className="text-[11px] text-[#A3A3A3] font-mono tabular-nums">
                           Due {formatTime(item.expectedReturnAt)}
                         </p>
+                      </div>
+                    </div>
+                  ) : isHeldNow ? (
+                    <div className="mt-4 pt-3 border-t border-white/10 flex items-end justify-between gap-2">
+                      <div>
+                        <p className="text-xs text-amber-200/80">Locked by</p>
+                        <p className="text-base font-medium text-white">{item.holderFirstName}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono text-sm font-medium text-amber-300 tabular-nums">
+                          {formatHoldCountdown(item.holdExpiresAt, now)} left
+                        </p>
+                        <p className="text-[11px] text-[#A3A3A3]">Checkout hold</p>
                       </div>
                     </div>
                   ) : (

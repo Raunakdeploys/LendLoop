@@ -38,7 +38,8 @@ export function AdminStickersPage() {
       ) : (
         <div className="print-sheet grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {items.map((item) => {
-            const qrSrc = item.qrDataUrl || item.qrImageUrl || `/api/items/${encodeURIComponent(item.id)}/qr`;
+            const qrSrc = `/api/items/${encodeURIComponent(item.id)}/qr`;
+            const productUrl = `${window.location.origin}/item/${encodeURIComponent(item.id)}`;
             return (
               <div
                 key={item.id}
@@ -67,6 +68,9 @@ export function AdminStickersPage() {
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#737373]">
                   Scan to borrow &amp; return · {item.location}
+                </p>
+                <p className="mt-1 text-[10px] font-mono text-[#A3A3A3] max-w-full truncate">
+                  {productUrl}
                 </p>
               </div>
             );

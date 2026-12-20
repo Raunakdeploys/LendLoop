@@ -18,7 +18,7 @@ import { Layout } from '../components/Layout.jsx';
 import { QrScannerModal } from '../components/QrScannerModal.jsx';
 import { apiFetch } from '../lib/api.js';
 import { subscribeLiveEvents } from '../lib/live.js';
-import { formatPriceLabel, formatTime, statusLabel } from '../lib/format.js';
+import { formatHoldCountdown, formatPriceLabel, formatTime, statusLabel } from '../lib/format.js';
 
 const CARD_BACKDROPS = ['bg-[#F2F2F0]', 'bg-[#EFEFED]', 'bg-[#F4F4F2]', 'bg-[#ECECE9]', 'bg-[#F0F0EE]', 'bg-[#EDEDEA]'];
 
@@ -42,6 +42,7 @@ export function LandingPage() {
   const [filter, setFilter] = useState('ALL');
   const [imgFailed, setImgFailed] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
@@ -59,7 +60,12 @@ export function LandingPage() {
 
     const unsubscribe = subscribeLiveEvents({
       onEvent: (type) => {
-        if (type === 'wall:refresh' || type === 'overdue') {
+        if (
+          type === 'wall:refresh' ||
+          type === 'overdue' ||
+          type === 'hold:acquired' ||
+          type === 'hold:released'
+        ) {
           loadItems();
         }
       },
@@ -70,6 +76,21 @@ export function LandingPage() {
       unsubscribe();
     };
   }, []);
+
+  const hasHeldItems = items.some((i) => i.isHeld && i.holdExpiresAt && i.holdExpiresAt > now);
+  useEffect(() => {
+    if (!hasHeldItems) return undefined;
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (items.some((i) => i.isHeld && i.holdExpiresAt && i.holdExpiresAt <= current)) {
+        apiFetch('/api/public/items', { auth: 'none' })
+          .then((data) => setItems(data.items || []))
+          .catch(() => {});
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [hasHeldItems, items]);
 
   const handleGo = (e) => {
     e.preventDefault();
@@ -91,7 +112,7 @@ export function LandingPage() {
     return true;
   });
 
-  const availableCount = items.filter((i) => i.status === 'AVAILABLE').length;
+  const availableCount = items.filter((i) => i.status === 'AVAILABLE' && !(i.isHeld && i.holdExpiresAt > now)).length;
   const borrowedCount = items.filter((i) => i.status === 'BORROWED').length;
 
   return (
@@ -193,10 +214,15 @@ export function LandingPage() {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-[10px]">
             {filtered.map((item, idx) => {
-              const label = statusLabel(item.status, item.isOverdue);
+              const isHeldNow = item.status === 'AVAILABLE' && Boolean(item.isHeld) && item.holdExpiresAt > now;
+              const label = isHeldNow
+                ? `On hold · ${formatHoldCountdown(item.holdExpiresAt, now)}`
+                : statusLabel(item.status, item.isOverdue, isHeldNow);
               const backdrop = CARD_BACKDROPS[idx % CARD_BACKDROPS.length];
               const stateTextClass = item.isOverdue
                 ? 'text-red-700'
+                : isHeldNow
+                ? 'text-amber-800'
                 : item.status === 'AVAILABLE'
                 ? 'text-[#525252]'
                 : item.status === 'MAINTENANCE'
@@ -215,7 +241,7 @@ export function LandingPage() {
                     </div>
                     <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-2.5 text-[11px]">
                       <span className="font-mono text-[#737373] tabular-nums">{item.id}</span>
-                      <span className={`font-medium ${stateTextClass}`}>{label}</span>
+                      <span className={`font-medium tabular-nums truncate ${stateTextClass}`}>{label}</span>
                     </div>
                     <div className="absolute bottom-2.5 left-3 right-3 text-[11px] text-[#737373] truncate">
                       {item.ownerFirstName ? `by ${item.ownerFirstName} · ` : ''}{item.location}
@@ -230,6 +256,8 @@ export function LandingPage() {
                       <span className="text-[14px] font-normal text-[#404040] tabular-nums truncate">
                         {item.status === 'BORROWED' && item.expectedReturnAt
                           ? `Due ${formatTime(item.expectedReturnAt)}`
+                          : isHeldNow
+                          ? `Locked (${item.holderFirstName})`
                           : formatPriceLabel(item)}
                       </span>
                       <span className="text-[12px] font-normal text-[#737373] truncate shrink-0">

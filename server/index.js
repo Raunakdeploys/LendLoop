@@ -53,6 +53,7 @@ const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 const MAX_LOAN_MS = 48 * 60 * 60 * 1000;
 const MAX_ACTIVE_LOANS_PER_USER = 3;
+const HOLD_TTL_MS = 2 * 60 * 1000;
 
 const app = express();
 app.set('trust proxy', 1);
@@ -149,10 +150,19 @@ async function generateItemQrDataUrl(itemUrl) {
     margin: 2,
     errorCorrectionLevel: 'M',
     color: {
-      dark: '#111827',
+      dark: '#171717',
       light: '#FFFFFF',
     },
   });
+}
+
+function publicHoldFields(r, now) {
+  const isHeld = r.status === 'AVAILABLE' && Boolean(r.hold_expires_at) && Number(r.hold_expires_at) > now;
+  return {
+    isHeld,
+    holdExpiresAt: isHeld ? Number(r.hold_expires_at) : null,
+    holderFirstName: isHeld ? firstName(r.hold_user_name) : null,
+  };
 }
 
 function formatPricingFields(r) {
@@ -188,10 +198,12 @@ app.get('/api/events', (req, res) => {
 });
 
 app.get('/api/public/items', (_req, res) => {
+  const now = Date.now();
   const rows = db.prepare(`
     SELECT
       i.id, i.name, i.category, i.location, i.status, i.maintenance_reason,
       i.owner_user_id, i.owner_name, i.pricing_mode, i.price_amount, i.price_duration_hours,
+      i.hold_user_name, i.hold_expires_at,
       br.expected_return_at,
       u.name AS borrower_name
     FROM items i
@@ -202,6 +214,7 @@ app.get('/api/public/items', (_req, res) => {
 
   res.json({
     requirePhotos: REQUIRE_PHOTOS,
+    serverTime: now,
     items: rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -211,7 +224,8 @@ app.get('/api/public/items', (_req, res) => {
       maintenanceReason: r.status === 'MAINTENANCE' ? r.maintenance_reason : null,
       expectedReturnAt: r.status === 'BORROWED' ? r.expected_return_at : null,
       borrowerFirstName: r.status === 'BORROWED' ? firstName(r.borrower_name) : null,
-      isOverdue: r.status === 'BORROWED' && r.expected_return_at ? r.expected_return_at < Date.now() : false,
+      isOverdue: r.status === 'BORROWED' && r.expected_return_at ? r.expected_return_at < now : false,
+      ...publicHoldFields(r, now),
       ...formatPricingFields(r),
     })),
   });
@@ -222,22 +236,20 @@ app.get('/api/items/:id/qr', async (req, res) => {
   if (!code) {
     return res.status(400).json({ error: 'Invalid item code.', code: 'INVALID_CODE' });
   }
-  const row = db.prepare('SELECT id, qr_data_url FROM items WHERE id = ?').get(code);
+  const row = db.prepare('SELECT id FROM items WHERE id = ?').get(code);
   if (!row) {
     return res.status(404).json({ error: `Item code ${code} was not found.`, code: 'ITEM_NOT_FOUND' });
   }
-  let dataUrl = row.qr_data_url;
-  if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
-    const itemUrl = `${getPublicBaseUrl(req)}/item/${code}`;
-    dataUrl = await generateItemQrDataUrl(itemUrl);
-    db.prepare('UPDATE items SET qr_data_url = ? WHERE id = ?').run(dataUrl, code);
-  }
+  // Always encode the live request origin so QR scans always redirect to the active product listing URL
+  const itemUrl = `${getPublicBaseUrl(req)}/item/${code}`;
+  const dataUrl = await generateItemQrDataUrl(itemUrl);
   const base64 = dataUrl.slice('data:image/png;base64,'.length);
   const buffer = Buffer.from(base64, 'base64');
   const isDownload = req.query.download === '1';
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Vary', 'Host, X-Forwarded-Host, X-Forwarded-Proto');
+  res.setHeader('Cache-Control', 'public, max-age=300');
   if (isDownload) {
     res.setHeader('Content-Disposition', `attachment; filename="lendloop-${code}.png"`);
   }
@@ -250,11 +262,13 @@ app.get('/api/items/:id', (req, res) => {
     return res.status(400).json({ error: 'Invalid item code.', code: 'INVALID_CODE' });
   }
 
+  const now = Date.now();
   const row = db.prepare(`
     SELECT
       i.id, i.name, i.category, i.location, i.status, i.maintenance_reason, i.updated_at,
       i.owner_user_id, i.owner_name, i.owner_email, i.owner_phone,
       i.pricing_mode, i.price_amount, i.price_duration_hours, i.qr_data_url,
+      i.hold_user_id, i.hold_user_name, i.hold_expires_at,
       br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee,
       u.name AS borrower_name
     FROM items i
@@ -274,9 +288,12 @@ app.get('/api/items/:id', (req, res) => {
   const canReturn = row.status === 'BORROWED' && (isMine || Boolean(adminSession));
   const hasContact = Boolean(row.owner_email || row.owner_phone);
   const canSeeContact = Boolean(session || adminSession) && hasContact;
+  const isHeld = row.status === 'AVAILABLE' && Boolean(row.hold_expires_at) && Number(row.hold_expires_at) > now;
+  const productUrl = `${getPublicBaseUrl(req)}/item/${row.id}`;
 
   res.json({
     requirePhotos: REQUIRE_PHOTOS,
+    serverTime: now,
     item: {
       id: row.id,
       name: row.name,
@@ -295,8 +312,18 @@ app.get('/api/items/:id', (req, res) => {
             phone: row.owner_phone || null,
           }
         : null,
+      productUrl,
       qrImageUrl: `/api/items/${row.id}/qr`,
       qrDataUrl: row.qr_data_url || null,
+      isHeld,
+      hold: isHeld
+        ? {
+            holderFirstName: firstName(row.hold_user_name),
+            holdExpiresAt: Number(row.hold_expires_at),
+            isMine: Boolean(session && row.hold_user_id === session.user.id),
+            ttlMs: HOLD_TTL_MS,
+          }
+        : null,
       activeLoan: row.status === 'BORROWED' && row.active_record_id
         ? {
             recordId: isMine || adminSession ? row.active_record_id : undefined,
@@ -304,13 +331,145 @@ app.get('/api/items/:id', (req, res) => {
             expectedReturnAt: row.expected_return_at,
             estimatedFee: Number(row.estimated_fee || 0),
             borrowerFirstName: firstName(row.borrower_name),
-            isOverdue: row.expected_return_at < Date.now(),
+            isOverdue: row.expected_return_at < now,
             isMine,
             canReturn,
           }
         : null,
     },
   });
+});
+
+// ---------- BookMyShow-style Temporary Seat-Booking Hold Lock ----------
+
+app.post('/api/items/:id/hold', requireUser, (req, res) => {
+  const code = normalizeCode(req.params.id);
+  if (!code) {
+    return res.status(400).json({ error: 'Invalid item code.', code: 'INVALID_CODE' });
+  }
+
+  const item = db.prepare(`
+    SELECT id, name, status, maintenance_reason, hold_user_id, hold_user_name, hold_expires_at
+    FROM items WHERE id = ?
+  `).get(code);
+  if (!item) {
+    return res.status(404).json({ error: `Item code ${code} was not found.`, code: 'ITEM_NOT_FOUND' });
+  }
+
+  const activeCountRow = db.prepare(`
+    SELECT COUNT(*) AS cnt FROM borrow_records WHERE borrower_id = ? AND status = 'ACTIVE'
+  `).get(req.user.id);
+  if (Number(activeCountRow?.cnt || 0) >= MAX_ACTIVE_LOANS_PER_USER) {
+    return res.status(409).json({
+      error: 'You already have 3 active loans. Return one before holding another item.',
+      code: 'MAX_ACTIVE_LOANS',
+    });
+  }
+
+  const now = Date.now();
+  const expiresAt = now + HOLD_TTL_MS;
+
+  const result = db.prepare(`
+    UPDATE items
+    SET hold_user_id = ?, hold_user_name = ?, hold_expires_at = ?, updated_at = ?
+    WHERE id = ?
+      AND status = 'AVAILABLE'
+      AND (hold_expires_at IS NULL OR hold_expires_at <= ? OR hold_user_id = ?)
+  `).run(req.user.id, req.user.name, expiresAt, now, code, now, req.user.id);
+
+  if (result.changes === 0) {
+    const current = db.prepare(`
+      SELECT status, maintenance_reason, hold_user_id, hold_user_name, hold_expires_at
+      FROM items WHERE id = ?
+    `).get(code);
+    if (current?.status === 'AVAILABLE' && current.hold_expires_at && Number(current.hold_expires_at) > now) {
+      return res.status(409).json({
+        error: `This item is temporarily locked by ${firstName(current.hold_user_name)} while they finish checkout.`,
+        code: 'ITEM_HELD',
+        hold: {
+          holderFirstName: firstName(current.hold_user_name),
+          holdExpiresAt: Number(current.hold_expires_at),
+          isMine: false,
+        },
+      });
+    }
+    return res.status(409).json({
+      error: current?.status === 'MAINTENANCE'
+        ? 'This item is currently being checked for maintenance.'
+        : 'This item is currently borrowed.',
+      code: 'ITEM_NOT_AVAILABLE',
+    });
+  }
+
+  scheduleNextAlarm();
+  const holderFirst = firstName(req.user.name);
+  broadcastEvent('hold:acquired', { itemId: code, holdExpiresAt: expiresAt, holderFirstName: holderFirst });
+  broadcastEvent('wall:refresh', { reason: 'hold:acquired', itemId: code });
+
+  return res.json({
+    hold: {
+      itemId: code,
+      holderFirstName: holderFirst,
+      holdExpiresAt: expiresAt,
+      isMine: true,
+      ttlMs: HOLD_TTL_MS,
+    },
+  });
+});
+
+app.delete('/api/items/:id/hold', (req, res) => {
+  const userSession = getUserSession(req);
+  const adminSession = getAdminSession(req);
+  if (!userSession && !adminSession) {
+    return res.status(401).json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' });
+  }
+
+  const code = normalizeCode(req.params.id);
+  if (!code) {
+    return res.status(400).json({ error: 'Invalid item code.', code: 'INVALID_CODE' });
+  }
+
+  const item = db.prepare('SELECT id, hold_user_id, hold_expires_at FROM items WHERE id = ?').get(code);
+  if (!item) {
+    return res.status(404).json({ error: `Item code ${code} was not found.`, code: 'ITEM_NOT_FOUND' });
+  }
+
+  const now = Date.now();
+  let released = false;
+
+  if (adminSession) {
+    const r = db.prepare(`
+      UPDATE items
+      SET hold_user_id = NULL, hold_user_name = NULL, hold_expires_at = NULL, updated_at = ?
+      WHERE id = ? AND hold_expires_at IS NOT NULL
+    `).run(now, code);
+    released = r.changes > 0;
+  } else {
+    const r = db.prepare(`
+      UPDATE items
+      SET hold_user_id = NULL, hold_user_name = NULL, hold_expires_at = NULL, updated_at = ?
+      WHERE id = ? AND hold_user_id = ? AND hold_expires_at > ?
+    `).run(now, code, userSession.user.id, now);
+    released = r.changes > 0;
+
+    if (!released) {
+      const current = db.prepare('SELECT hold_user_id, hold_expires_at FROM items WHERE id = ?').get(code);
+      if (current?.hold_expires_at && Number(current.hold_expires_at) > now && current.hold_user_id !== userSession.user.id) {
+        return res.status(409).json({
+          error: 'Only the borrower holding this item can release the lock.',
+          code: 'NOT_HOLDER',
+        });
+      }
+    }
+  }
+
+  if (released) {
+    scheduleNextAlarm();
+    broadcastEvent('hold:released', { itemId: code });
+    broadcastEvent('wall:refresh', { reason: 'hold:released', itemId: code });
+  }
+
+  return res.json({ ok: true, released });
 });
 
 const studentRegisterItemSchema = z.object({
@@ -422,6 +581,7 @@ app.post('/api/items', requireUser, async (req, res) => {
       ownerName,
       ownerEmail: data.ownerEmail,
       ownerPhone: data.ownerPhone,
+      productUrl: itemUrl,
       qrImageUrl: `/api/items/${code}/qr`,
       qrDataUrl,
       createdAt: now,
@@ -445,6 +605,7 @@ app.get('/api/public/wall', (_req, res) => {
     SELECT
       i.id, i.name, i.category, i.location, i.status, i.maintenance_reason,
       i.owner_user_id, i.owner_name, i.pricing_mode, i.price_amount, i.price_duration_hours,
+      i.hold_user_name, i.hold_expires_at,
       br.borrowed_at, br.expected_return_at,
       u.name AS borrower_name
     FROM items i
@@ -453,10 +614,11 @@ app.get('/api/public/wall', (_req, res) => {
     ORDER BY
       CASE WHEN i.status = 'BORROWED' AND br.expected_return_at < ? THEN 0
            WHEN i.status = 'BORROWED' THEN 1
-           WHEN i.status = 'MAINTENANCE' THEN 2
-           ELSE 3 END,
+           WHEN i.status = 'AVAILABLE' AND i.hold_expires_at > ? THEN 2
+           WHEN i.status = 'MAINTENANCE' THEN 3
+           ELSE 4 END,
       i.name ASC
-  `).all(now);
+  `).all(now, now);
 
   const items = itemsRows.map((r) => ({
     id: r.id,
@@ -468,6 +630,7 @@ app.get('/api/public/wall', (_req, res) => {
     borrowedAt: r.status === 'BORROWED' ? r.borrowed_at : null,
     expectedReturnAt: r.status === 'BORROWED' ? r.expected_return_at : null,
     borrowerFirstName: r.status === 'BORROWED' ? firstName(r.borrower_name) : null,
+    ...publicHoldFields(r, now),
     ...formatPricingFields(r),
   }));
 
@@ -522,7 +685,8 @@ app.get('/api/public/wall', (_req, res) => {
     serverTime: now,
     stats: {
       totalItems: items.length,
-      available: items.filter((i) => i.status === 'AVAILABLE').length,
+      available: items.filter((i) => i.status === 'AVAILABLE' && !i.isHeld).length,
+      held: items.filter((i) => i.isHeld).length,
       borrowed: items.filter((i) => i.status === 'BORROWED').length,
       overdue: items.filter((i) => i.isOverdue).length,
       maintenance: items.filter((i) => i.status === 'MAINTENANCE').length,
@@ -766,11 +930,52 @@ app.post('/api/borrow', requireUser, handleUpload('photo'), (req, res) => {
   }
 
   const itemExists = db.prepare(`
-    SELECT id, name, status, maintenance_reason, pricing_mode, price_amount, price_duration_hours
+    SELECT id, name, status, maintenance_reason, pricing_mode, price_amount, price_duration_hours,
+           hold_user_id, hold_user_name, hold_expires_at
     FROM items WHERE id = ?
   `).get(itemId);
   if (!itemExists) {
     return res.status(404).json({ error: `Item ${itemId} was not found.`, code: 'ITEM_NOT_FOUND' });
+  }
+
+  // Reject early before writing photo if actively locked by another user
+  if (
+    itemExists.status === 'AVAILABLE' &&
+    itemExists.hold_expires_at &&
+    Number(itemExists.hold_expires_at) > now &&
+    itemExists.hold_user_id !== req.user.id
+  ) {
+    return res.status(409).json({
+      error: `This item is temporarily locked by ${firstName(itemExists.hold_user_name)} while they finish checkout.`,
+      code: 'ITEM_HELD',
+      hold: {
+        holderFirstName: firstName(itemExists.hold_user_name),
+        holdExpiresAt: Number(itemExists.hold_expires_at),
+        isMine: false,
+      },
+    });
+  }
+
+  if (itemExists.status !== 'AVAILABLE') {
+    const current = db.prepare(`
+      SELECT br.expected_return_at, u.name AS borrower_name
+      FROM borrow_records br
+      LEFT JOIN users u ON u.id = br.borrower_id
+      WHERE br.item_id = ? AND br.status = 'ACTIVE'
+    `).get(itemId);
+    const conflictMessage = itemExists.status === 'MAINTENANCE'
+      ? 'This item is currently being checked for maintenance.'
+      : `Someone just borrowed this (${firstName(current?.borrower_name)}).`;
+    return res.status(409).json({
+      error: conflictMessage,
+      code: 'ITEM_NOT_AVAILABLE',
+      conflict: {
+        status: itemExists.status,
+        borrowerFirstName: current?.borrower_name ? firstName(current.borrower_name) : null,
+        expectedReturnAt: current?.expected_return_at || null,
+        maintenanceReason: itemExists.maintenance_reason || null,
+      },
+    });
   }
 
   const estimatedFee = computeEstimatedFee(
@@ -799,22 +1004,46 @@ app.post('/api/borrow', requireUser, handleUpload('photo'), (req, res) => {
     photoStore.put(outPhotoKey, req.file.buffer, req.file.mimetype);
   }
 
-  // ATOMIC CLAIM: Only succeeds if item is currently AVAILABLE
+  // ATOMIC CLAIM: Only succeeds if item is AVAILABLE and not actively held by someone else
   const claim = db.prepare(`
     UPDATE items
-    SET status = 'BORROWED', updated_at = ?
-    WHERE id = ? AND status = 'AVAILABLE'
-  `).run(now, itemId);
+    SET status = 'BORROWED',
+        hold_user_id = NULL,
+        hold_user_name = NULL,
+        hold_expires_at = NULL,
+        updated_at = ?
+    WHERE id = ?
+      AND status = 'AVAILABLE'
+      AND (hold_expires_at IS NULL OR hold_expires_at <= ? OR hold_user_id = ?)
+  `).run(now, itemId, now, req.user.id);
 
   if (claim.changes === 0) {
     if (outPhotoKey) photoStore.delete(outPhotoKey);
     const current = db.prepare(`
-      SELECT i.status, i.maintenance_reason, br.expected_return_at, u.name AS borrower_name
+      SELECT i.status, i.maintenance_reason, i.hold_user_id, i.hold_user_name, i.hold_expires_at,
+             br.expected_return_at, u.name AS borrower_name
       FROM items i
       LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
       LEFT JOIN users u ON u.id = br.borrower_id
       WHERE i.id = ?
     `).get(itemId);
+
+    if (
+      current?.status === 'AVAILABLE' &&
+      current.hold_expires_at &&
+      Number(current.hold_expires_at) > now &&
+      current.hold_user_id !== req.user.id
+    ) {
+      return res.status(409).json({
+        error: `This item is temporarily locked by ${firstName(current.hold_user_name)} while they finish checkout.`,
+        code: 'ITEM_HELD',
+        hold: {
+          holderFirstName: firstName(current.hold_user_name),
+          holdExpiresAt: Number(current.hold_expires_at),
+          isMine: false,
+        },
+      });
+    }
 
     const conflictMessage = current?.status === 'MAINTENANCE'
       ? 'This item is currently being checked for maintenance.'
@@ -861,6 +1090,9 @@ app.post('/api/borrow', requireUser, handleUpload('photo'), (req, res) => {
   });
 
   scheduleNextAlarm();
+  if (itemExists.hold_expires_at && Number(itemExists.hold_expires_at) > now) {
+    broadcastEvent('hold:released', { itemId });
+  }
   broadcastEvent('wall:refresh', { reason: 'borrow', itemId });
 
   return res.status(201).json({
@@ -1405,6 +1637,7 @@ app.post('/api/admin/items', requireAdmin, async (req, res) => {
       ownerName: parsed.data.ownerName || null,
       ownerEmail: parsed.data.ownerEmail || null,
       ownerPhone: parsed.data.ownerPhone || null,
+      productUrl: itemUrl,
       qrImageUrl: `/api/items/${code}/qr`,
       qrDataUrl,
       totalLoans: 0,
@@ -1458,9 +1691,14 @@ app.patch('/api/admin/items/:id', requireAdmin, (req, res) => {
   const now = Date.now();
 
   db.prepare(`
-    UPDATE items SET name = ?, category = ?, location = ?, status = ?, maintenance_reason = ?, updated_at = ?
+    UPDATE items
+    SET name = ?, category = ?, location = ?, status = ?, maintenance_reason = ?,
+        hold_user_id = CASE WHEN ? = 'MAINTENANCE' THEN NULL ELSE hold_user_id END,
+        hold_user_name = CASE WHEN ? = 'MAINTENANCE' THEN NULL ELSE hold_user_name END,
+        hold_expires_at = CASE WHEN ? = 'MAINTENANCE' THEN NULL ELSE hold_expires_at END,
+        updated_at = ?
     WHERE id = ?
-  `).run(name, category, location, status, maintenanceReason, now, code);
+  `).run(name, category, location, status, maintenanceReason, status, status, status, now, code);
 
   if (existing.status !== status && status === 'MAINTENANCE') {
     logActivity({ itemId: code, action: 'MAINTENANCE', details: maintenanceReason || 'Moved to maintenance by admin' });

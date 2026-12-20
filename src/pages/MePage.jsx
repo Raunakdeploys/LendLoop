@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Download, LogOut, Loader2, Plus, QrCode, X } from 'lucide-react';
+import { ArrowRight, Check, Copy, Download, ExternalLink, LogOut, Loader2, Plus, QrCode, X } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
 import { apiFetch } from '../lib/api.js';
@@ -12,6 +12,7 @@ export function MePage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [qrItem, setQrItem] = useState(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Login form state
   const [studentId, setStudentId] = useState('');
@@ -335,13 +336,37 @@ export function MePage() {
               </button>
             </div>
             <img
-              src={qrItem.qrDataUrl || qrItem.qrImageUrl}
+              src={`/api/items/${qrItem.id}/qr`}
               alt={`QR code for ${qrItem.name}`}
               className="w-52 h-52 mx-auto object-contain rounded-[8px] border border-[#E5E5E5] p-2"
             />
             <div>
               <p className="font-bold text-[#171717]">{qrItem.name}</p>
               <p className="text-xs text-[#737373] mt-0.5">{formatPriceLabel(qrItem)} · {qrItem.location}</p>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-2 text-left">
+              <a
+                href={`${window.location.origin}/item/${qrItem.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] font-mono text-[#171717] underline underline-offset-2 truncate inline-flex items-center gap-1 min-w-0"
+              >
+                <span className="truncate">{`${window.location.origin}/item/${qrItem.id}`}</span>
+                <ExternalLink size={11} className="shrink-0 text-[#737373]" />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${window.location.origin}/item/${qrItem.id}`).then(() => {
+                    setCopiedUrl(true);
+                    setTimeout(() => setCopiedUrl(false), 1800);
+                  }).catch(() => {});
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#171717] shrink-0 cursor-pointer"
+              >
+                {copiedUrl ? <Check size={12} /> : <Copy size={12} />}
+                <span>{copiedUrl ? 'Copied' : 'Copy'}</span>
+              </button>
             </div>
             <a
               href={`/api/items/${qrItem.id}/qr?download=1`}

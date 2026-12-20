@@ -62,6 +62,9 @@ export function initSchema() {
       price_amount INTEGER NOT NULL DEFAULT 0,
       price_duration_hours REAL,
       qr_data_url TEXT,
+      hold_user_id TEXT,
+      hold_user_name TEXT,
+      hold_expires_at INTEGER,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
@@ -146,6 +149,15 @@ export function initSchema() {
   }
   if (!existingItemCols.has('qr_data_url')) {
     db.exec('ALTER TABLE items ADD COLUMN qr_data_url TEXT;');
+  }
+  if (!existingItemCols.has('hold_user_id')) {
+    db.exec('ALTER TABLE items ADD COLUMN hold_user_id TEXT;');
+  }
+  if (!existingItemCols.has('hold_user_name')) {
+    db.exec('ALTER TABLE items ADD COLUMN hold_user_name TEXT;');
+  }
+  if (!existingItemCols.has('hold_expires_at')) {
+    db.exec('ALTER TABLE items ADD COLUMN hold_expires_at INTEGER;');
   }
 
   const existingCols = new Set(

@@ -9,11 +9,14 @@ import {
   Clock,
   Copy,
   Download,
+  ExternalLink,
   Loader2,
+  Lock,
   Mail,
   Phone,
   QrCode,
   ShieldAlert,
+  Unlock,
 } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
@@ -24,6 +27,7 @@ import { compressImageFile } from '../lib/image.js';
 import {
   estimateBorrowFee,
   formatDateTime,
+  formatHoldCountdown,
   formatPriceLabel,
   formatTime,
   statusLabel,
@@ -188,6 +192,9 @@ export function ItemPage() {
   const [returnDone, setReturnDone] = useState(null);
   const [showQr, setShowQr] = useState(false);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [holdBusy, setHoldBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   const fileInputRef = useRef(null);
 
@@ -219,7 +226,12 @@ export function ItemPage() {
 
     const unsubscribe = subscribeLiveEvents({
       onEvent: (type, payload = {}) => {
-        if (type === 'wall:refresh' || type === 'overdue') {
+        if (
+          type === 'wall:refresh' ||
+          type === 'overdue' ||
+          type === 'hold:acquired' ||
+          type === 'hold:released'
+        ) {
           if (!payload.itemId || payload.itemId === String(id).toUpperCase()) {
             loadItem();
           }
@@ -230,6 +242,22 @@ export function ItemPage() {
       unsubscribe();
     };
   }, [loadItem, id]);
+
+  // 1-second countdown tick only while a temporary checkout hold is active
+  const activeHoldExpiresAt = item?.hold?.holdExpiresAt || null;
+  useEffect(() => {
+    if (!activeHoldExpiresAt) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (activeHoldExpiresAt <= current) {
+        clearInterval(timer);
+        loadItem();
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [activeHoldExpiresAt, loadItem]);
 
   useEffect(() => {
     return () => {
@@ -301,11 +329,51 @@ export function ItemPage() {
         setConflictInfo(err.data.conflict);
         setActionError(err.message);
         loadItem();
+      } else if (err.code === 'ITEM_HELD' || err.data?.code === 'ITEM_HELD') {
+        setActionError(err.message);
+        loadItem();
       } else {
         setActionError(err.message);
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleAcquireHold = async () => {
+    setActionError('');
+    setConflictInfo(null);
+    setHoldBusy(true);
+    try {
+      const data = await apiFetch(`/api/items/${encodeURIComponent(item.id)}/hold`, {
+        method: 'POST',
+        auth: 'user',
+      });
+      setNow(Date.now());
+      setItem((prev) => (prev ? { ...prev, isHeld: true, hold: data.hold } : prev));
+    } catch (err) {
+      setActionError(err.message);
+      loadItem();
+    } finally {
+      setHoldBusy(false);
+    }
+  };
+
+  const handleReleaseHold = async () => {
+    setActionError('');
+    setHoldBusy(true);
+    try {
+      await apiFetch(`/api/items/${encodeURIComponent(item.id)}/hold`, {
+        method: 'DELETE',
+        auth: 'user',
+      });
+      setItem((prev) => (prev ? { ...prev, isHeld: false, hold: null } : prev));
+      setPhoto(null);
+    } catch (err) {
+      setActionError(err.message);
+      loadItem();
+    } finally {
+      setHoldBusy(false);
     }
   };
 
@@ -344,6 +412,14 @@ export function ItemPage() {
       setSubmitting(false);
     }
   };
+
+  const activeHold = item?.status === 'AVAILABLE' && item?.hold && item.hold.holdExpiresAt > now
+    ? item.hold
+    : null;
+  const holdRemainingMs = activeHold ? Math.max(0, activeHold.holdExpiresAt - now) : 0;
+  const holdTtlMs = activeHold?.ttlMs || 120000;
+  const holdPct = activeHold ? Math.min(100, Math.max(0, (holdRemainingMs / holdTtlMs) * 100)) : 0;
+  const liveProductUrl = item ? `${window.location.origin}/item/${item.id}` : '';
 
   return (
     <Layout>
@@ -405,6 +481,8 @@ export function ItemPage() {
                     className={`text-sm font-semibold whitespace-nowrap pt-1 ${
                       item.activeLoan?.isOverdue
                         ? 'text-red-700'
+                        : activeHold
+                        ? 'text-amber-800'
                         : item.status === 'AVAILABLE'
                         ? 'text-emerald-800'
                         : item.status === 'MAINTENANCE'
@@ -412,7 +490,9 @@ export function ItemPage() {
                         : 'text-[#171717]'
                     }`}
                   >
-                    {statusLabel(item.status, item.activeLoan?.isOverdue)}
+                    {activeHold
+                      ? `On hold · ${formatHoldCountdown(activeHold.holdExpiresAt, now)}`
+                      : statusLabel(item.status, item.activeLoan?.isOverdue, Boolean(activeHold))}
                   </span>
                   <button
                     type="button"
@@ -452,22 +532,48 @@ export function ItemPage() {
                 <div className="pt-4 border-t border-[#F0F0F0] flex flex-col sm:flex-row items-center gap-4">
                   <div className="p-2 rounded-[8px] border border-[#E5E5E5] bg-white shrink-0">
                     <img
-                      src={item.qrDataUrl || item.qrImageUrl}
+                      src={`/api/items/${item.id}/qr`}
                       alt={`QR code for ${item.name}`}
                       className="w-32 h-32 object-contain"
                     />
                   </div>
-                  <div className="text-center sm:text-left space-y-2">
+                  <div className="text-center sm:text-left space-y-2.5 min-w-0 flex-1">
                     <p className="text-xs text-[#737373]">
-                      Backend-generated QR for <strong className="font-mono text-[#171717]">{item.id}</strong>. Stick it on the device so anyone can scan to borrow or return.
+                      Live QR redirecting straight to this listing (<strong className="font-mono text-[#171717]">{item.id}</strong>). Stick it on the device so anyone can scan to borrow or return.
                     </p>
-                    <a
-                      href={`/api/items/${item.id}/qr?download=1`}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-lg bg-[#171717] text-white text-xs font-semibold"
-                    >
-                      <Download size={14} />
-                      <span>Download QR</span>
-                    </a>
+                    <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-2 text-left">
+                      <a
+                        href={liveProductUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-mono text-[#171717] underline underline-offset-2 truncate inline-flex items-center gap-1 min-w-0"
+                      >
+                        <span className="truncate">{liveProductUrl}</span>
+                        <ExternalLink size={11} className="shrink-0 text-[#737373]" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(liveProductUrl).then(() => {
+                            setCopiedUrl(true);
+                            setTimeout(() => setCopiedUrl(false), 1800);
+                          }).catch(() => {});
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#171717] shrink-0 cursor-pointer"
+                      >
+                        {copiedUrl ? <Check size={12} /> : <Copy size={12} />}
+                        <span>{copiedUrl ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap justify-center sm:justify-start gap-2">
+                      <a
+                        href={`/api/items/${item.id}/qr?download=1`}
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[8px] bg-[#171717] text-white text-xs font-semibold"
+                      >
+                        <Download size={14} />
+                        <span>Download QR</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
               )}
@@ -624,10 +730,94 @@ export function ItemPage() {
             {/* Main action card based on status */}
             {item.status === 'AVAILABLE' && !returnDone && (
               <div className="bg-white border border-[#E5E5E5] rounded-[8px] p-5 sm:p-6">
-                {!user ? (
+                {activeHold && !activeHold.isMine ? (
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <Lock size={20} className="text-amber-800 shrink-0 mt-0.5" />
+                        <div>
+                          <h2 className="text-base font-semibold text-[#171717]">
+                            Temporarily locked for checkout
+                          </h2>
+                          <p className="text-sm text-[#525252] mt-0.5">
+                            Held by <strong className="text-[#171717]">{activeHold.holderFirstName}</strong> while they complete checkout.
+                          </p>
+                        </div>
+                      </div>
+                      <span className="font-mono text-lg font-semibold text-amber-800 tabular-nums shrink-0">
+                        {formatHoldCountdown(activeHold.holdExpiresAt, now)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[#EFEFED] overflow-hidden">
+                      <div
+                        className="h-full bg-amber-600 transition-[width] duration-1000 ease-linear"
+                        style={{ width: `${holdPct}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-[#737373]">
+                      Just like a seat booking hold — this item unlocks automatically if checkout is not completed in time. This page updates live.
+                    </p>
+                  </div>
+                ) : !user ? (
                   <IdentifyForm onSuccess={() => loadItem()} />
+                ) : !activeHold ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between text-xs text-[#737373] pb-3 border-b border-[#F0F0F0]">
+                      <span>Signed in as <strong className="text-[#171717]">{user.name}</strong></span>
+                      <span className="font-mono">{user.studentId}</span>
+                    </div>
+                    <div>
+                      <h2 className="text-base font-semibold text-[#171717]">Ready to borrow?</h2>
+                      <p className="text-sm text-[#525252] mt-1">
+                        Hold this item exclusively for 2 minutes while you choose a return time and take your condition photo. Nobody else can grab it during your hold.
+                      </p>
+                    </div>
+                    {actionError && (
+                      <div className="p-3 rounded-[8px] bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+                        {actionError}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleAcquireHold}
+                      disabled={holdBusy}
+                      className="w-full min-h-[52px] rounded-[8px] bg-[#171717] text-white font-semibold text-base flex items-center justify-center gap-2 hover:bg-[#262626] disabled:opacity-60 transition-colors cursor-pointer"
+                    >
+                      {holdBusy ? <Loader2 size={18} className="animate-spin" /> : <Lock size={18} />}
+                      <span>{holdBusy ? 'Locking item…' : 'Hold & start borrowing'}</span>
+                    </button>
+                  </div>
                 ) : (
                   <form onSubmit={handleBorrow} className="space-y-5">
+                    <div className="rounded-[8px] bg-amber-50 border border-amber-200 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-amber-950 text-xs sm:text-sm font-semibold min-w-0">
+                          <Lock size={15} className="text-amber-800 shrink-0" />
+                          <span className="truncate">Held exclusively for you</span>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-mono text-sm font-semibold text-amber-900 tabular-nums">
+                            {formatHoldCountdown(activeHold.holdExpiresAt, now)} left
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleReleaseHold}
+                            disabled={holdBusy || submitting}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-amber-950 underline underline-offset-4 hover:opacity-75 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Unlock size={12} />
+                            <span>Release</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="h-1 w-full rounded-full bg-amber-200/80 overflow-hidden">
+                        <div
+                          className="h-full bg-amber-700 transition-[width] duration-1000 ease-linear"
+                          style={{ width: `${holdPct}%` }}
+                        />
+                      </div>
+                    </div>
+
                     <div className="flex items-center justify-between text-xs text-[#737373] pb-3 border-b border-[#F0F0F0]">
                       <span>Borrowing as <strong className="text-[#171717]">{user.name}</strong></span>
                       <span className="font-mono">{user.studentId}</span>

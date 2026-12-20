@@ -139,7 +139,7 @@ export function QrScannerModal({ open, onClose, onCode }) {
           <canvas ref={canvasRef} className="hidden" />
 
           {!error && (
-            <div className="pointer-events-none absolute inset-10 border-2 border-[#171717]/85 rounded-[8px]" />
+            <div className="pointer-events-none absolute inset-10 border-2 border-white/80 rounded-[8px]" />
           )}
 
           {starting && !error && (

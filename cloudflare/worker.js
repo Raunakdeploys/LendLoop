@@ -23,6 +23,7 @@ const LOCKOUT_MAX_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 5 * 60 * 1000;
 const MAX_LOAN_MS = 48 * 60 * 60 * 1000;
 const MAX_ACTIVE_LOANS = 3;
+const HOLD_TTL_MS = 2 * 60 * 1000;
 const AI_TIMEOUT_MS = 8000;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
@@ -214,13 +215,22 @@ function computeEstimatedFee(item, durationMs) {
   return Math.max(1, Math.ceil((durationMs / (60 * 60 * 1000)) / unitHours)) * Math.round(rate);
 }
 
+function publicHoldFields(r, now) {
+  const isHeld = r.status === 'AVAILABLE' && Boolean(r.hold_expires_at) && Number(r.hold_expires_at) > now;
+  return {
+    isHeld,
+    holdExpiresAt: isHeld ? Number(r.hold_expires_at) : null,
+    holderFirstName: isHeld ? firstName(r.hold_user_name) : null,
+  };
+}
+
 async function generateQrSvg(itemUrl) {
   return QRCode.toString(itemUrl, {
     type: 'svg',
     width: 512,
     margin: 2,
     errorCorrectionLevel: 'M',
-    color: { dark: '#111827', light: '#FFFFFF' },
+    color: { dark: '#171717', light: '#FFFFFF' },
   });
 }
 
@@ -271,6 +281,9 @@ export class DeskRoom extends DurableObject {
         price_amount INTEGER NOT NULL DEFAULT 0,
         price_duration_hours REAL,
         qr_data_url TEXT,
+        hold_user_id TEXT,
+        hold_user_name TEXT,
+        hold_expires_at INTEGER,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       );
@@ -342,6 +355,9 @@ export class DeskRoom extends DurableObject {
       ['price_amount', 'INTEGER NOT NULL DEFAULT 0'],
       ['price_duration_hours', 'REAL'],
       ['qr_data_url', 'TEXT'],
+      ['hold_user_id', 'TEXT'],
+      ['hold_user_name', 'TEXT'],
+      ['hold_expires_at', 'INTEGER'],
     ]);
     ensureColumns('borrow_records', [
       ['out_photo_hash', 'TEXT'],
@@ -391,12 +407,44 @@ export class DeskRoom extends DurableObject {
     }
   }
 
+  processExpiredHolds(now = Date.now()) {
+    const expired = this.sql.exec(
+      `SELECT id FROM items WHERE hold_expires_at IS NOT NULL AND hold_expires_at <= ?`,
+      now
+    ).toArray();
+    if (!expired.length) return 0;
+    let cleared = 0;
+    for (const row of expired) {
+      const r = this.sql.exec(
+        `UPDATE items
+         SET hold_user_id = NULL, hold_user_name = NULL, hold_expires_at = NULL, updated_at = ?
+         WHERE id = ? AND hold_expires_at IS NOT NULL AND hold_expires_at <= ?`,
+        now, row.id, now
+      );
+      if (r.rowsWritten > 0) {
+        cleared += 1;
+        this.broadcast('hold:released', { itemId: row.id, reason: 'expired' });
+      }
+    }
+    if (cleared > 0) this.broadcast('wall:refresh', { reason: 'hold:expired' });
+    return cleared;
+  }
+
   async scheduleNextAlarm() {
-    const row = this.sql.exec(
+    const now = Date.now();
+    const loanRow = this.sql.exec(
       `SELECT MIN(expected_return_at) AS next_due FROM borrow_records WHERE status = 'ACTIVE' AND overdue_flagged_at IS NULL`
     ).one();
-    if (row?.next_due) {
-      await this.ctx.storage.setAlarm(Math.max(Date.now() + 100, Number(row.next_due)));
+    const holdRow = this.sql.exec(
+      `SELECT MIN(hold_expires_at) AS next_hold FROM items WHERE status = 'AVAILABLE' AND hold_expires_at IS NOT NULL AND hold_expires_at > ?`,
+      now
+    ).one();
+    const candidates = [loanRow?.next_due, holdRow?.next_hold]
+      .filter((v) => v !== null && v !== undefined)
+      .map(Number)
+      .filter((v) => Number.isFinite(v));
+    if (candidates.length > 0) {
+      await this.ctx.storage.setAlarm(Math.max(now + 100, Math.min(...candidates)));
     } else {
       await this.ctx.storage.deleteAlarm();
     }
@@ -404,6 +452,7 @@ export class DeskRoom extends DurableObject {
 
   async alarm() {
     const now = Date.now();
+    this.processExpiredHolds(now);
     const due = this.sql.exec(
       `SELECT br.id, br.item_id, br.borrower_id, i.name AS item_name
        FROM borrow_records br JOIN items i ON i.id = br.item_id
@@ -643,11 +692,19 @@ export class DeskRoom extends DurableObject {
       const rows = this.sql.exec(
         `SELECT i.id, i.name, i.category, i.location, i.status,
                 i.owner_user_id, i.owner_name, i.pricing_mode, i.price_amount, i.price_duration_hours,
+                i.hold_user_name, i.hold_expires_at,
                 br.borrowed_at, br.expected_return_at, u.name AS borrower_name
          FROM items i
          LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
          LEFT JOIN users u ON u.id = br.borrower_id
-         ORDER BY i.name ASC`
+         ORDER BY
+           CASE WHEN i.status = 'BORROWED' AND br.expected_return_at < ? THEN 0
+                WHEN i.status = 'BORROWED' THEN 1
+                WHEN i.status = 'AVAILABLE' AND i.hold_expires_at > ? THEN 2
+                WHEN i.status = 'MAINTENANCE' THEN 3
+                ELSE 4 END,
+           i.name ASC`,
+        now, now
       ).toArray();
       const items = rows.map((r) => ({
         id: r.id, name: r.name, category: r.category, location: r.location, status: r.status,
@@ -655,6 +712,7 @@ export class DeskRoom extends DurableObject {
         borrowedAt: r.status === 'BORROWED' ? r.borrowed_at : null,
         expectedReturnAt: r.status === 'BORROWED' ? r.expected_return_at : null,
         borrowerFirstName: r.status === 'BORROWED' ? firstName(r.borrower_name) : null,
+        ...publicHoldFields(r, now),
         ...formatPricingFields(r),
       }));
       const ret = this.sql.exec(
@@ -674,7 +732,8 @@ export class DeskRoom extends DurableObject {
         edgeColo: edge.edgeColo,
         stats: {
           totalItems: items.length,
-          available: items.filter((i) => i.status === 'AVAILABLE').length,
+          available: items.filter((i) => i.status === 'AVAILABLE' && !i.isHeld).length,
+          held: items.filter((i) => i.isHeld).length,
           borrowed: items.filter((i) => i.status === 'BORROWED').length,
           overdue: items.filter((i) => i.isOverdue).length,
           maintenance: items.filter((i) => i.status === 'MAINTENANCE').length,
@@ -690,12 +749,13 @@ export class DeskRoom extends DurableObject {
       });
     }
 
-    // Public items list (zero PII — never exposes owner email or phone)
+    // Public items list (zero PII — never exposes owner email, phone, or hold_user_id)
     if (method === 'GET' && pathname === '/api/public/items') {
       const now = Date.now();
       const rows = this.sql.exec(
         `SELECT i.id, i.name, i.category, i.location, i.status, i.maintenance_reason,
                 i.owner_user_id, i.owner_name, i.pricing_mode, i.price_amount, i.price_duration_hours,
+                i.hold_user_name, i.hold_expires_at,
                 br.expected_return_at, u.name AS borrower_name
          FROM items i
          LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
@@ -704,37 +764,33 @@ export class DeskRoom extends DurableObject {
       ).toArray();
       return json({
         requirePhotos,
+        serverTime: now,
         items: rows.map((r) => ({
           id: r.id, name: r.name, category: r.category, location: r.location, status: r.status,
           maintenanceReason: r.status === 'MAINTENANCE' ? r.maintenance_reason : null,
           expectedReturnAt: r.status === 'BORROWED' ? r.expected_return_at : null,
           borrowerFirstName: r.status === 'BORROWED' ? firstName(r.borrower_name) : null,
           isOverdue: r.status === 'BORROWED' && r.expected_return_at < now,
+          ...publicHoldFields(r, now),
           ...formatPricingFields(r),
         })),
       });
     }
 
-    // Backend-generated QR SVG at Cloudflare edge (cached in Durable Object SQLite)
+    // Backend-generated QR SVG at Cloudflare edge — always encodes the live request origin
     const qrMatch = pathname.match(/^\/api\/items\/([^/]+)\/qr$/);
     if (method === 'GET' && qrMatch) {
       const code = normalizeCode(qrMatch[1]);
-      const row = this.sql.exec('SELECT id, qr_data_url FROM items WHERE id = ?', code).toArray()[0];
+      const row = this.sql.exec('SELECT id FROM items WHERE id = ?', code).toArray()[0];
       if (!row) return json({ error: `Item ${code} not found.`, code: 'ITEM_NOT_FOUND' }, 404);
-      let svgBytes;
-      const prefix = 'data:image/svg+xml;base64,';
-      if (row.qr_data_url && row.qr_data_url.startsWith(prefix)) {
-        svgBytes = base64ToBytes(row.qr_data_url.slice(prefix.length));
-      } else {
-        const itemUrl = `${url.origin}/item/${code}`;
-        const svg = await generateQrSvg(itemUrl);
-        this.sql.exec('UPDATE items SET qr_data_url = ? WHERE id = ?', svgToDataUrl(svg), code);
-        svgBytes = new TextEncoder().encode(svg);
-      }
+      const itemUrl = `${url.origin}/item/${code}`;
+      const svg = await generateQrSvg(itemUrl);
+      const svgBytes = new TextEncoder().encode(svg);
       const headers = {
         'Content-Type': 'image/svg+xml; charset=utf-8',
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'public, max-age=86400',
+        'Vary': 'Host, X-Forwarded-Host, X-Forwarded-Proto',
+        'Cache-Control': 'public, max-age=300',
       };
       if (url.searchParams.get('download') === '1') {
         headers['Content-Disposition'] = `attachment; filename="lendloop-${code}.svg"`;
@@ -742,9 +798,108 @@ export class DeskRoom extends DurableObject {
       return new Response(svgBytes, { headers });
     }
 
+    // BookMyShow-style temporary seat-booking hold lock
+    const holdMatch = pathname.match(/^\/api\/items\/([^/]+)\/hold$/);
+    if (method === 'POST' && holdMatch) {
+      const s = await this.getUserSession(request);
+      if (!s) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
+      const code = normalizeCode(holdMatch[1]);
+      if (!code) return json({ error: 'Invalid item code.', code: 'INVALID_CODE' }, 400);
+      const item = this.sql.exec(
+        'SELECT id, name, status, maintenance_reason, hold_user_id, hold_user_name, hold_expires_at FROM items WHERE id = ?',
+        code
+      ).toArray()[0];
+      if (!item) return json({ error: `Item code ${code} was not found.`, code: 'ITEM_NOT_FOUND' }, 404);
+      const activeCnt = this.sql.exec(
+        `SELECT COUNT(*) AS c FROM borrow_records WHERE borrower_id = ? AND status = 'ACTIVE'`,
+        s.user.id
+      ).one().c;
+      if (Number(activeCnt) >= MAX_ACTIVE_LOANS) {
+        return json({ error: 'You already have 3 active loans. Return one before holding another item.', code: 'MAX_ACTIVE_LOANS' }, 409);
+      }
+      const now = Date.now();
+      const expiresAt = now + HOLD_TTL_MS;
+      const result = this.sql.exec(
+        `UPDATE items
+         SET hold_user_id = ?, hold_user_name = ?, hold_expires_at = ?, updated_at = ?
+         WHERE id = ?
+           AND status = 'AVAILABLE'
+           AND (hold_expires_at IS NULL OR hold_expires_at <= ? OR hold_user_id = ?)`,
+        s.user.id, s.user.name, expiresAt, now, code, now, s.user.id
+      );
+      if (result.rowsWritten === 0) {
+        const current = this.sql.exec(
+          'SELECT status, maintenance_reason, hold_user_id, hold_user_name, hold_expires_at FROM items WHERE id = ?',
+          code
+        ).toArray()[0];
+        if (current?.status === 'AVAILABLE' && current.hold_expires_at && Number(current.hold_expires_at) > now) {
+          return json({
+            error: `This item is temporarily locked by ${firstName(current.hold_user_name)} while they finish checkout.`,
+            code: 'ITEM_HELD',
+            hold: {
+              holderFirstName: firstName(current.hold_user_name),
+              holdExpiresAt: Number(current.hold_expires_at),
+              isMine: false,
+            },
+          }, 409);
+        }
+        return json({
+          error: current?.status === 'MAINTENANCE'
+            ? 'This item is currently being checked for maintenance.'
+            : 'This item is currently borrowed.',
+          code: 'ITEM_NOT_AVAILABLE',
+        }, 409);
+      }
+      await this.scheduleNextAlarm();
+      const holderFirst = firstName(s.user.name);
+      this.broadcast('hold:acquired', { itemId: code, holdExpiresAt: expiresAt, holderFirstName: holderFirst });
+      this.broadcast('wall:refresh', { reason: 'hold:acquired', itemId: code });
+      return json({
+        hold: { itemId: code, holderFirstName: holderFirst, holdExpiresAt: expiresAt, isMine: true, ttlMs: HOLD_TTL_MS },
+      });
+    }
+
+    if (method === 'DELETE' && holdMatch) {
+      const u = await this.getUserSession(request);
+      const a = await this.getAdminSession(request);
+      if (!u && !a) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
+      const code = normalizeCode(holdMatch[1]);
+      if (!code) return json({ error: 'Invalid item code.', code: 'INVALID_CODE' }, 400);
+      const item = this.sql.exec('SELECT id, hold_user_id, hold_expires_at FROM items WHERE id = ?', code).toArray()[0];
+      if (!item) return json({ error: `Item code ${code} was not found.`, code: 'ITEM_NOT_FOUND' }, 404);
+      const now = Date.now();
+      let released = false;
+      if (a) {
+        const r = this.sql.exec(
+          'UPDATE items SET hold_user_id = NULL, hold_user_name = NULL, hold_expires_at = NULL, updated_at = ? WHERE id = ? AND hold_expires_at IS NOT NULL',
+          now, code
+        );
+        released = r.rowsWritten > 0;
+      } else {
+        const r = this.sql.exec(
+          'UPDATE items SET hold_user_id = NULL, hold_user_name = NULL, hold_expires_at = NULL, updated_at = ? WHERE id = ? AND hold_user_id = ? AND hold_expires_at > ?',
+          now, code, u.user.id, now
+        );
+        released = r.rowsWritten > 0;
+        if (!released) {
+          const current = this.sql.exec('SELECT hold_user_id, hold_expires_at FROM items WHERE id = ?', code).toArray()[0];
+          if (current?.hold_expires_at && Number(current.hold_expires_at) > now && current.hold_user_id !== u.user.id) {
+            return json({ error: 'Only the borrower holding this item can release the lock.', code: 'NOT_HOLDER' }, 409);
+          }
+        }
+      }
+      if (released) {
+        await this.scheduleNextAlarm();
+        this.broadcast('hold:released', { itemId: code });
+        this.broadcast('wall:refresh', { reason: 'hold:released', itemId: code });
+      }
+      return json({ ok: true, released });
+    }
+
     // Single item card
     const itemMatch = pathname.match(/^\/api\/items\/([^/]+)$/);
     if (method === 'GET' && itemMatch) {
+      const now = Date.now();
       const code = normalizeCode(itemMatch[1]);
       const rows = this.sql.exec(
         `SELECT i.*, br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee, u.name AS borrower_name
@@ -762,8 +917,11 @@ export class DeskRoom extends DurableObject {
       const isOwner = Boolean(userSession && r.owner_user_id && r.owner_user_id === userSession.user.id);
       const hasOwnerContact = Boolean(r.owner_email || r.owner_phone);
       const canSeeContact = Boolean(userSession || adminSession) && hasOwnerContact;
+      const isHeld = r.status === 'AVAILABLE' && Boolean(r.hold_expires_at) && Number(r.hold_expires_at) > now;
+      const productUrl = `${url.origin}/item/${r.id}`;
       return json({
         requirePhotos,
+        serverTime: now,
         item: {
           id: r.id, name: r.name, category: r.category, location: r.location, status: r.status,
           maintenanceReason: r.status === 'MAINTENANCE' ? r.maintenance_reason : null,
@@ -772,8 +930,18 @@ export class DeskRoom extends DurableObject {
           isOwner,
           hasOwnerContact,
           ownerContact: canSeeContact ? { name: r.owner_name || firstName(r.owner_name), email: r.owner_email || null, phone: r.owner_phone || null } : null,
+          productUrl,
           qrImageUrl: `/api/items/${r.id}/qr`,
           qrDataUrl: r.qr_data_url || null,
+          isHeld,
+          hold: isHeld
+            ? {
+                holderFirstName: firstName(r.hold_user_name),
+                holdExpiresAt: Number(r.hold_expires_at),
+                isMine: Boolean(userSession && r.hold_user_id === userSession.user.id),
+                ttlMs: HOLD_TTL_MS,
+              }
+            : null,
           activeLoan: r.status === 'BORROWED' && r.active_record_id
             ? {
                 recordId: isMine || adminSession ? r.active_record_id : undefined,
@@ -781,7 +949,7 @@ export class DeskRoom extends DurableObject {
                 expectedReturnAt: r.expected_return_at,
                 estimatedFee: Number(r.estimated_fee || 0),
                 borrowerFirstName: firstName(r.borrower_name),
-                isOverdue: r.expected_return_at < Date.now(),
+                isOverdue: r.expected_return_at < now,
                 isMine,
                 canReturn: isMine || Boolean(adminSession),
               }
@@ -872,7 +1040,7 @@ export class DeskRoom extends DurableObject {
           id: code, name, category, location, status: 'AVAILABLE',
           pricingMode, priceAmount, priceDurationHours, isPeerItem: true,
           ownerFirstName: firstName(ownerName), ownerName, ownerEmail, ownerPhone,
-          qrImageUrl: `/api/items/${code}/qr`, qrDataUrl, createdAt: now,
+          productUrl: itemUrl, qrImageUrl: `/api/items/${code}/qr`, qrDataUrl, createdAt: now,
         },
         qrCode: {
           format: 'svg', url: itemUrl, imageUrl: `/api/items/${code}/qr`,
@@ -1044,20 +1212,21 @@ export class DeskRoom extends DurableObject {
       const item = this.sql.exec('SELECT * FROM items WHERE id = ?', itemId).toArray()[0];
       if (!item) return json({ error: 'Item not found.', code: 'ITEM_NOT_FOUND' }, 404);
 
-      const photo = form.get('photo');
-      let outPhotoKey = null;
-      let outPhotoHash = null;
-      let photoBytes = null;
-      let photoType = 'image/jpeg';
-      if (photo && typeof photo !== 'string') {
-        if (!ALLOWED_MIME.has(photo.type) || photo.size > MAX_PHOTO_BYTES) {
-          return json({ error: 'Photo must be JPEG/PNG/WebP under 3MB.', code: 'INVALID_PHOTO' }, 400);
-        }
-        photoBytes = new Uint8Array(await photo.arrayBuffer());
-        photoType = photo.type;
-        outPhotoHash = await sha256Hex(photoBytes);
-      } else if (requirePhotos) {
-        return json({ error: 'Photo required to borrow.', code: 'PHOTO_REQUIRED' }, 400);
+      if (
+        item.status === 'AVAILABLE' &&
+        item.hold_expires_at &&
+        Number(item.hold_expires_at) > now &&
+        item.hold_user_id !== s.user.id
+      ) {
+        return json({
+          error: `This item is temporarily locked by ${firstName(item.hold_user_name)} while they finish checkout.`,
+          code: 'ITEM_HELD',
+          hold: {
+            holderFirstName: firstName(item.hold_user_name),
+            holdExpiresAt: Number(item.hold_expires_at),
+            isMine: false,
+          },
+        }, 409);
       }
 
       if (item.status !== 'AVAILABLE') {
@@ -1083,6 +1252,22 @@ export class DeskRoom extends DurableObject {
         }, 409);
       }
 
+      const photo = form.get('photo');
+      let outPhotoKey = null;
+      let outPhotoHash = null;
+      let photoBytes = null;
+      let photoType = 'image/jpeg';
+      if (photo && typeof photo !== 'string') {
+        if (!ALLOWED_MIME.has(photo.type) || photo.size > MAX_PHOTO_BYTES) {
+          return json({ error: 'Photo must be JPEG/PNG/WebP under 3MB.', code: 'INVALID_PHOTO' }, 400);
+        }
+        photoBytes = new Uint8Array(await photo.arrayBuffer());
+        photoType = photo.type;
+        outPhotoHash = await sha256Hex(photoBytes);
+      } else if (requirePhotos) {
+        return json({ error: 'Photo required to borrow.', code: 'PHOTO_REQUIRED' }, 400);
+      }
+
       const recordId = `loan_${now}_${randomHex(4)}`;
       if (photoBytes) {
         outPhotoKey = `borrow/${recordId}/out.jpg`;
@@ -1092,11 +1277,36 @@ export class DeskRoom extends DurableObject {
 
       const estimatedFee = computeEstimatedFee(item, expectedReturnAt - now);
       const claim = this.sql.exec(
-        "UPDATE items SET status = 'BORROWED', updated_at = ? WHERE id = ? AND status = 'AVAILABLE'",
-        now, itemId
+        `UPDATE items
+         SET status = 'BORROWED',
+             hold_user_id = NULL,
+             hold_user_name = NULL,
+             hold_expires_at = NULL,
+             updated_at = ?
+         WHERE id = ?
+           AND status = 'AVAILABLE'
+           AND (hold_expires_at IS NULL OR hold_expires_at <= ? OR hold_user_id = ?)`,
+        now, itemId, now, s.user.id
       );
       if (claim.rowsWritten === 0) {
         if (outPhotoKey) this.sql.exec('DELETE FROM photos WHERE key = ?', outPhotoKey);
+        const current = this.sql.exec('SELECT status, hold_user_id, hold_user_name, hold_expires_at FROM items WHERE id = ?', itemId).toArray()[0];
+        if (
+          current?.status === 'AVAILABLE' &&
+          current.hold_expires_at &&
+          Number(current.hold_expires_at) > now &&
+          current.hold_user_id !== s.user.id
+        ) {
+          return json({
+            error: `This item is temporarily locked by ${firstName(current.hold_user_name)} while they finish checkout.`,
+            code: 'ITEM_HELD',
+            hold: {
+              holderFirstName: firstName(current.hold_user_name),
+              holdExpiresAt: Number(current.hold_expires_at),
+              isMine: false,
+            },
+          }, 409);
+        }
         return json({ error: 'Item was just claimed by someone else.', code: 'ITEM_NOT_AVAILABLE' }, 409);
       }
       try {
@@ -1117,6 +1327,9 @@ export class DeskRoom extends DurableObject {
 
       this.log('BORROWED', `${firstName(s.user.name)} borrowed ${item.name}${estimatedFee > 0 ? ` (₹${estimatedFee} est.)` : ''}`, itemId, s.user.id);
       await this.scheduleNextAlarm();
+      if (item.hold_expires_at && Number(item.hold_expires_at) > now) {
+        this.broadcast('hold:released', { itemId });
+      }
       this.broadcast('wall:refresh', { reason: 'borrow', itemId });
       return json({
         record: { id: recordId, itemId, itemName: item.name, borrowedAt: now, expectedReturnAt, estimatedFee, status: 'ACTIVE', outPhotoHash },
@@ -1408,7 +1621,7 @@ export class DeskRoom extends DurableObject {
         this.log('REGISTERED', `${name} added at ${location}`, code, null);
         this.broadcast('wall:refresh', { reason: 'item:add', itemId: code });
         return json({
-          item: { id: code, name, category, location, status: 'AVAILABLE', pricingMode, priceAmount, priceDurationHours, isPeerItem: false, qrImageUrl: `/api/items/${code}/qr`, qrDataUrl, totalLoans: 0 },
+          item: { id: code, name, category, location, status: 'AVAILABLE', pricingMode, priceAmount, priceDurationHours, isPeerItem: false, productUrl: itemUrl, qrImageUrl: `/api/items/${code}/qr`, qrDataUrl, totalLoans: 0 },
           qrCode: { format: 'svg', url: itemUrl, imageUrl: `/api/items/${code}/qr`, downloadUrl: `/api/items/${code}/qr?download=1`, dataUrl: qrDataUrl },
         }, 201);
       }
@@ -1434,8 +1647,14 @@ export class DeskRoom extends DurableObject {
           return json({ error: 'Paid price must be ₹1–₹5,000 for 0.5–48 hours.', code: 'INVALID_PRICE' }, 400);
         }
         this.sql.exec(
-          'UPDATE items SET name=?, category=?, location=?, status=?, maintenance_reason=?, pricing_mode=?, price_amount=?, price_duration_hours=?, updated_at=? WHERE id=?',
-          name, category, location, status, reason, pricingMode, priceAmount, priceDurationHours, Date.now(), code
+          `UPDATE items
+           SET name=?, category=?, location=?, status=?, maintenance_reason=?, pricing_mode=?, price_amount=?, price_duration_hours=?,
+               hold_user_id = CASE WHEN ? = 'MAINTENANCE' THEN NULL ELSE hold_user_id END,
+               hold_user_name = CASE WHEN ? = 'MAINTENANCE' THEN NULL ELSE hold_user_name END,
+               hold_expires_at = CASE WHEN ? = 'MAINTENANCE' THEN NULL ELSE hold_expires_at END,
+               updated_at=?
+           WHERE id=?`,
+          name, category, location, status, reason, pricingMode, priceAmount, priceDurationHours, status, status, status, Date.now(), code
         );
         this.broadcast('wall:refresh', { reason: 'item:update', itemId: code });
         return json({ item: { id: code, name, category, location, status, maintenanceReason: reason, pricingMode, priceAmount, priceDurationHours } });

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, Plus, Search, QrCode, X, Loader2 } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Plus, Search, QrCode, X, Loader2 } from 'lucide-react';
 import { AdminShell } from '../components/AdminShell.jsx';
 import { apiFetch } from '../lib/api.js';
 import { formatPriceLabel, statusLabel } from '../lib/format.js';
@@ -14,6 +14,7 @@ export function AdminItemsPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [qrItem, setQrItem] = useState(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Add item form (auto-opens when navigated with ?new=1)
   const [showAdd, setShowAdd] = useState(() => searchParams.get('new') === '1');
@@ -355,7 +356,7 @@ export function AdminItemsPage() {
             </div>
             <div className="flex justify-center">
               <img
-                src={qrItem.qrDataUrl || qrItem.qrImageUrl || `/api/items/${qrItem.id}/qr`}
+                src={`/api/items/${qrItem.id}/qr`}
                 alt={`QR code for ${qrItem.name}`}
                 className="w-52 h-52 object-contain rounded-[8px] border border-[#E5E5E5] p-2"
               />
@@ -363,6 +364,30 @@ export function AdminItemsPage() {
             <div>
               <p className="font-bold text-[#171717]">{qrItem.name}</p>
               <p className="text-xs text-[#737373] mt-0.5">{formatPriceLabel(qrItem)} · {qrItem.location}</p>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] px-2.5 py-2 text-left">
+              <a
+                href={`${window.location.origin}/item/${qrItem.id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] font-mono text-[#171717] underline underline-offset-2 truncate inline-flex items-center gap-1 min-w-0"
+              >
+                <span className="truncate">{`${window.location.origin}/item/${qrItem.id}`}</span>
+                <ExternalLink size={11} className="shrink-0 text-[#737373]" />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${window.location.origin}/item/${qrItem.id}`).then(() => {
+                    setCopiedUrl(true);
+                    setTimeout(() => setCopiedUrl(false), 1800);
+                  }).catch(() => {});
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#171717] shrink-0 cursor-pointer"
+              >
+                {copiedUrl ? <Check size={12} /> : <Copy size={12} />}
+                <span>{copiedUrl ? 'Copied' : 'Copy'}</span>
+              </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <a

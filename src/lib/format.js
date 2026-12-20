@@ -33,10 +33,19 @@ export function formatCountdown(targetMs, nowMs = Date.now()) {
   return `${hh}${mm}${ss} left`;
 }
 
-export function statusLabel(status, isOverdue = false) {
+export function formatHoldCountdown(expiresAt, nowMs = Date.now()) {
+  if (!expiresAt) return '0:00';
+  const diffSec = Math.max(0, Math.ceil((expiresAt - nowMs) / 1000));
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+export function statusLabel(status, isOverdue = false, isHeld = false) {
   if (status === 'BORROWED' && isOverdue) return 'Overdue';
   if (status === 'BORROWED') return 'Borrowed';
   if (status === 'MAINTENANCE') return 'Checking';
+  if (status === 'AVAILABLE' && isHeld) return 'On hold';
   return 'Available';
 }
 
