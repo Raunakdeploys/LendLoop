@@ -87,7 +87,9 @@ export function initSchema() {
       flag TEXT,
       caused_maintenance INTEGER NOT NULL DEFAULT 0,
       overdue_flagged_at INTEGER,
-      estimated_fee INTEGER NOT NULL DEFAULT 0
+      estimated_fee INTEGER NOT NULL DEFAULT 0,
+      handover_confirmed_at INTEGER,
+      handover_confirmed_by TEXT
     );
 
     -- Database-level guarantee: at most ONE active loan per item, even under a race condition.
@@ -174,6 +176,12 @@ export function initSchema() {
   }
   if (!existingCols.has('estimated_fee')) {
     db.exec('ALTER TABLE borrow_records ADD COLUMN estimated_fee INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!existingCols.has('handover_confirmed_at')) {
+    db.exec('ALTER TABLE borrow_records ADD COLUMN handover_confirmed_at INTEGER;');
+  }
+  if (!existingCols.has('handover_confirmed_by')) {
+    db.exec('ALTER TABLE borrow_records ADD COLUMN handover_confirmed_by TEXT;');
   }
 
   // Seed ONLY real shared equipment items when the items table is empty.

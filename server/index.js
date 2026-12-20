@@ -270,7 +270,8 @@ app.get('/api/items/:id', (req, res) => {
       i.owner_user_id, i.owner_name, i.owner_email, i.owner_phone,
       i.pricing_mode, i.price_amount, i.price_duration_hours, i.qr_data_url,
       i.hold_user_id, i.hold_user_name, i.hold_expires_at,
-      br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee, br.out_photo_key,
+      br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee,
+      br.out_photo_key, br.handover_confirmed_at,
       u.name AS borrower_name
     FROM items i
     LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
@@ -327,13 +328,17 @@ app.get('/api/items/:id', (req, res) => {
         : null,
       activeLoan: row.status === 'BORROWED' && row.active_record_id
         ? {
-            recordId: isMine || adminSession ? row.active_record_id : undefined,
+            recordId: isMine || isOwner || adminSession ? row.active_record_id : undefined,
             borrowedAt: row.borrowed_at,
             expectedReturnAt: row.expected_return_at,
             estimatedFee: Number(row.estimated_fee || 0),
             borrowerFirstName: firstName(row.borrower_name),
             isOverdue: row.expected_return_at < now,
             hasOutPhoto: Boolean(row.out_photo_key),
+            handoverConfirmed: !row.owner_user_id || Boolean(row.handover_confirmed_at),
+            handoverConfirmedAt: row.handover_confirmed_at ? Number(row.handover_confirmed_at) : null,
+            needsHandoverApproval: Boolean(row.owner_user_id && !row.handover_confirmed_at),
+            isOwner,
             isMine,
             canReturn,
           }
@@ -351,11 +356,17 @@ app.post('/api/items/:id/hold', requireUser, (req, res) => {
   }
 
   const item = db.prepare(`
-    SELECT id, name, status, maintenance_reason, hold_user_id, hold_user_name, hold_expires_at
+    SELECT id, name, status, maintenance_reason, owner_user_id, hold_user_id, hold_user_name, hold_expires_at
     FROM items WHERE id = ?
   `).get(code);
   if (!item) {
     return res.status(404).json({ error: `Item code ${code} was not found.`, code: 'ITEM_NOT_FOUND' });
+  }
+  if (item.owner_user_id && item.owner_user_id === req.user.id) {
+    return res.status(403).json({
+      error: 'You are the lender for this item and cannot borrow your own listing.',
+      code: 'OWNER_CANNOT_BORROW',
+    });
   }
 
   const activeCountRow = db.prepare(`
@@ -808,11 +819,22 @@ app.post('/api/auth/logout', (req, res) => {
 
 app.get('/api/me', requireUser, (req, res) => {
   const activeLoans = db.prepare(`
-    SELECT br.*, i.name AS item_name, i.category AS item_category, i.location AS item_location
+    SELECT br.*, i.name AS item_name, i.category AS item_category, i.location AS item_location,
+           i.owner_user_id, i.owner_name
     FROM borrow_records br
     JOIN items i ON i.id = br.item_id
     WHERE br.borrower_id = ? AND br.status = 'ACTIVE'
     ORDER BY br.expected_return_at ASC
+  `).all(req.user.id);
+
+  const lentLoans = db.prepare(`
+    SELECT br.*, i.name AS item_name, i.category AS item_category, i.location AS item_location,
+           u.name AS borrower_name
+    FROM borrow_records br
+    JOIN items i ON i.id = br.item_id
+    JOIN users u ON u.id = br.borrower_id
+    WHERE i.owner_user_id = ? AND br.status = 'ACTIVE'
+    ORDER BY (CASE WHEN br.handover_confirmed_at IS NULL THEN 0 ELSE 1 END) ASC, br.borrowed_at DESC
   `).all(req.user.id);
 
   const history = db.prepare(`
@@ -850,6 +872,25 @@ app.get('/api/me', requireUser, (req, res) => {
       estimatedFee: Number(r.estimated_fee || 0),
       isOverdue: r.expected_return_at < Date.now(),
       hasOutPhoto: Boolean(r.out_photo_key),
+      ownerFirstName: r.owner_name ? firstName(r.owner_name) : null,
+      handoverConfirmed: !r.owner_user_id || Boolean(r.handover_confirmed_at),
+      needsHandoverApproval: Boolean(r.owner_user_id && !r.handover_confirmed_at),
+    })),
+    lentLoans: lentLoans.map((r) => ({
+      id: r.id,
+      itemId: r.item_id,
+      itemName: r.item_name,
+      itemCategory: r.item_category,
+      itemLocation: r.item_location,
+      borrowerFirstName: firstName(r.borrower_name),
+      borrowedAt: r.borrowed_at,
+      expectedReturnAt: r.expected_return_at,
+      estimatedFee: Number(r.estimated_fee || 0),
+      isOverdue: r.expected_return_at < Date.now(),
+      hasOutPhoto: Boolean(r.out_photo_key),
+      handoverConfirmed: Boolean(r.handover_confirmed_at),
+      handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
+      needsHandoverApproval: !r.handover_confirmed_at,
     })),
     history: history.map((r) => ({
       id: r.id,
@@ -932,12 +973,18 @@ app.post('/api/borrow', requireUser, handleUpload('photo'), (req, res) => {
   }
 
   const itemExists = db.prepare(`
-    SELECT id, name, status, maintenance_reason, pricing_mode, price_amount, price_duration_hours,
+    SELECT id, name, status, maintenance_reason, owner_user_id, pricing_mode, price_amount, price_duration_hours,
            hold_user_id, hold_user_name, hold_expires_at
     FROM items WHERE id = ?
   `).get(itemId);
   if (!itemExists) {
     return res.status(404).json({ error: `Item ${itemId} was not found.`, code: 'ITEM_NOT_FOUND' });
+  }
+  if (itemExists.owner_user_id && itemExists.owner_user_id === req.user.id) {
+    return res.status(403).json({
+      error: 'You are the lender for this item and cannot borrow your own listing.',
+      code: 'OWNER_CANNOT_BORROW',
+    });
   }
 
   // Reject early before writing photo if actively locked by another user
@@ -1102,6 +1149,8 @@ app.post('/api/borrow', requireUser, handleUpload('photo'), (req, res) => {
       estimatedFee,
       status: 'ACTIVE',
       hasOutPhoto: Boolean(outPhotoKey),
+      handoverConfirmed: !itemExists.owner_user_id,
+      needsHandoverApproval: Boolean(itemExists.owner_user_id),
       outPhotoHash,
     },
   });
@@ -1175,6 +1224,134 @@ app.post('/api/borrow/:recordId/out-photo', handleUpload('photo'), (req, res) =>
       outPhotoHash,
     },
   });
+});
+
+// Lender confirms handover by ticking the approval checkbox on their listed item
+app.post('/api/borrow/:recordId/confirm-handover', (req, res) => {
+  const userSession = getUserSession(req);
+  const adminSession = getAdminSession(req);
+  if (!userSession && !adminSession) {
+    return res.status(401).json({ error: 'Please sign in as the lender to confirm handover.', code: 'UNAUTHENTICATED' });
+  }
+
+  const recordId = String(req.params.recordId || '').trim();
+  const acknowledged = Boolean(req.body?.confirmed);
+  if (!acknowledged) {
+    return res.status(400).json({
+      error: 'Please tick the confirmation checkbox before approving handover.',
+      code: 'CONFIRMATION_REQUIRED',
+    });
+  }
+
+  const record = db.prepare(`
+    SELECT br.id, br.item_id, br.borrower_id, br.status, br.handover_confirmed_at,
+           i.name AS item_name, i.owner_user_id, u.name AS borrower_name
+    FROM borrow_records br
+    JOIN items i ON i.id = br.item_id
+    LEFT JOIN users u ON u.id = br.borrower_id
+    WHERE br.id = ?
+  `).get(recordId);
+
+  if (!record) {
+    return res.status(404).json({ error: 'Borrow request not found.', code: 'RECORD_NOT_FOUND' });
+  }
+  if (record.status !== 'ACTIVE') {
+    return res.status(409).json({ error: 'This loan is no longer active.', code: 'NOT_ACTIVE' });
+  }
+  const isOwner = Boolean(userSession && record.owner_user_id && record.owner_user_id === userSession.user.id);
+  if (!isOwner && !adminSession) {
+    return res.status(403).json({ error: 'Only the item lender can confirm this handover.', code: 'FORBIDDEN' });
+  }
+
+  const now = Date.now();
+  const confirmedBy = userSession ? userSession.user.id : 'ADMIN';
+  db.prepare(`
+    UPDATE borrow_records
+    SET handover_confirmed_at = COALESCE(handover_confirmed_at, ?),
+        handover_confirmed_by = COALESCE(handover_confirmed_by, ?)
+    WHERE id = ? AND status = 'ACTIVE'
+  `).run(now, confirmedBy, recordId);
+
+  if (!record.handover_confirmed_at) {
+    logActivity({
+      itemId: record.item_id,
+      userId: userSession?.user?.id || null,
+      action: 'HANDOVER_CONFIRMED',
+      details: `Lender approved handover of ${record.item_name} to ${firstName(record.borrower_name)}`,
+    });
+    broadcastEvent('wall:refresh', { reason: 'handover_confirmed', itemId: record.item_id });
+  }
+
+  return res.json({
+    record: {
+      id: recordId,
+      itemId: record.item_id,
+      handoverConfirmed: true,
+      handoverConfirmedAt: record.handover_confirmed_at ? Number(record.handover_confirmed_at) : now,
+    },
+  });
+});
+
+// Reject / cancel an unconfirmed peer borrow request and release the item back to AVAILABLE
+app.post('/api/borrow/:recordId/cancel-request', (req, res) => {
+  const userSession = getUserSession(req);
+  const adminSession = getAdminSession(req);
+  if (!userSession && !adminSession) {
+    return res.status(401).json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' });
+  }
+
+  const recordId = String(req.params.recordId || '').trim();
+  const record = db.prepare(`
+    SELECT br.id, br.item_id, br.borrower_id, br.status, br.out_photo_key, br.handover_confirmed_at,
+           i.name AS item_name, i.owner_user_id
+    FROM borrow_records br
+    JOIN items i ON i.id = br.item_id
+    WHERE br.id = ?
+  `).get(recordId);
+
+  if (!record) {
+    return res.status(404).json({ error: 'Borrow request not found.', code: 'RECORD_NOT_FOUND' });
+  }
+  if (record.status !== 'ACTIVE') {
+    return res.status(409).json({ error: 'This loan is no longer active.', code: 'NOT_ACTIVE' });
+  }
+  if (record.handover_confirmed_at) {
+    return res.status(409).json({ error: 'Handover was already confirmed. Complete a normal return instead.', code: 'ALREADY_CONFIRMED' });
+  }
+  const isOwner = Boolean(userSession && record.owner_user_id && record.owner_user_id === userSession.user.id);
+  const isBorrower = Boolean(userSession && record.borrower_id === userSession.user.id);
+  if (!isOwner && !isBorrower && !adminSession) {
+    return res.status(403).json({ error: 'Only the lender or borrower can cancel this request.', code: 'FORBIDDEN' });
+  }
+
+  const del = db.prepare(`
+    DELETE FROM borrow_records
+    WHERE id = ? AND status = 'ACTIVE' AND handover_confirmed_at IS NULL
+  `).run(recordId);
+
+  if (del.changes === 0) {
+    return res.status(409).json({ error: 'Request state changed. Refresh and try again.', code: 'CANCEL_CONFLICT' });
+  }
+
+  if (record.out_photo_key) {
+    photoStore.delete(record.out_photo_key);
+  }
+  db.prepare(`
+    UPDATE items SET status = 'AVAILABLE', maintenance_reason = NULL, updated_at = ?
+    WHERE id = ?
+  `).run(Date.now(), record.item_id);
+
+  logActivity({
+    itemId: record.item_id,
+    userId: userSession?.user?.id || record.borrower_id,
+    action: 'HANDOVER_CANCELLED',
+    details: `${isOwner ? 'Lender' : isBorrower ? 'Borrower' : 'Admin'} cancelled unconfirmed request for ${record.item_name}`,
+  });
+
+  scheduleNextAlarm();
+  broadcastEvent('wall:refresh', { reason: 'handover_cancelled', itemId: record.item_id });
+
+  return res.json({ ok: true, itemId: record.item_id, status: 'AVAILABLE' });
 });
 
 // Voice return note transcription (English, Hindi, Bengali) + severity preview
@@ -1430,15 +1607,19 @@ app.get('/api/photos/:recordId/:kind', (req, res) => {
   }
 
   const record = db.prepare(`
-    SELECT borrower_id, out_photo_key, in_photo_key FROM borrow_records WHERE id = ?
+    SELECT br.borrower_id, br.out_photo_key, br.in_photo_key, i.owner_user_id
+    FROM borrow_records br
+    JOIN items i ON i.id = br.item_id
+    WHERE br.id = ?
   `).get(recordId);
 
   if (!record) {
     return res.status(404).json({ error: 'Record not found.', code: 'RECORD_NOT_FOUND' });
   }
 
-  const isOwner = Boolean(userSession && userSession.user.id === record.borrower_id);
-  if (!isOwner && !adminSession) {
+  const isBorrower = Boolean(userSession && userSession.user.id === record.borrower_id);
+  const isItemOwner = Boolean(userSession && record.owner_user_id && userSession.user.id === record.owner_user_id);
+  if (!isBorrower && !isItemOwner && !adminSession) {
     return res.status(403).json({ error: 'Not authorized to view this photo.', code: 'FORBIDDEN' });
   }
 

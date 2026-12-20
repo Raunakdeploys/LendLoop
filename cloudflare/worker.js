@@ -312,7 +312,9 @@ export class DeskRoom extends DurableObject {
         flag TEXT,
         caused_maintenance INTEGER NOT NULL DEFAULT 0,
         overdue_flagged_at INTEGER,
-        estimated_fee INTEGER NOT NULL DEFAULT 0
+        estimated_fee INTEGER NOT NULL DEFAULT 0,
+        handover_confirmed_at INTEGER,
+        handover_confirmed_by TEXT
       );
 
       CREATE UNIQUE INDEX IF NOT EXISTS uq_one_active_borrow
@@ -367,6 +369,8 @@ export class DeskRoom extends DurableObject {
       ['edge_colo', 'TEXT'],
       ['cf_ray', 'TEXT'],
       ['estimated_fee', 'INTEGER NOT NULL DEFAULT 0'],
+      ['handover_confirmed_at', 'INTEGER'],
+      ['handover_confirmed_by', 'TEXT'],
     ]);
 
     // Seed real equipment items only (zero fake borrowers or fake loans)
@@ -814,10 +818,13 @@ export class DeskRoom extends DurableObject {
       const code = normalizeCode(holdMatch[1]);
       if (!code) return json({ error: 'Invalid item code.', code: 'INVALID_CODE' }, 400);
       const item = this.sql.exec(
-        'SELECT id, name, status, maintenance_reason, hold_user_id, hold_user_name, hold_expires_at FROM items WHERE id = ?',
+        'SELECT id, name, status, maintenance_reason, owner_user_id, hold_user_id, hold_user_name, hold_expires_at FROM items WHERE id = ?',
         code
       ).toArray()[0];
       if (!item) return json({ error: `Item code ${code} was not found.`, code: 'ITEM_NOT_FOUND' }, 404);
+      if (item.owner_user_id && item.owner_user_id === s.user.id) {
+        return json({ error: 'You are the lender for this item and cannot borrow your own listing.', code: 'OWNER_CANNOT_BORROW' }, 403);
+      }
       const activeCnt = this.sql.exec(
         `SELECT COUNT(*) AS c FROM borrow_records WHERE borrower_id = ? AND status = 'ACTIVE'`,
         s.user.id
@@ -910,7 +917,8 @@ export class DeskRoom extends DurableObject {
       const now = Date.now();
       const code = normalizeCode(itemMatch[1]);
       const rows = this.sql.exec(
-        `SELECT i.*, br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee, br.out_photo_key, u.name AS borrower_name
+        `SELECT i.*, br.id AS active_record_id, br.borrower_id, br.borrowed_at, br.expected_return_at, br.estimated_fee,
+                br.out_photo_key, br.handover_confirmed_at, u.name AS borrower_name
          FROM items i
          LEFT JOIN borrow_records br ON br.item_id = i.id AND br.status = 'ACTIVE'
          LEFT JOIN users u ON u.id = br.borrower_id
@@ -952,13 +960,17 @@ export class DeskRoom extends DurableObject {
             : null,
           activeLoan: r.status === 'BORROWED' && r.active_record_id
             ? {
-                recordId: isMine || adminSession ? r.active_record_id : undefined,
+                recordId: isMine || isOwner || adminSession ? r.active_record_id : undefined,
                 borrowedAt: r.borrowed_at,
                 expectedReturnAt: r.expected_return_at,
                 estimatedFee: Number(r.estimated_fee || 0),
                 borrowerFirstName: firstName(r.borrower_name),
                 isOverdue: r.expected_return_at < now,
                 hasOutPhoto: Boolean(r.out_photo_key),
+                handoverConfirmed: !r.owner_user_id || Boolean(r.handover_confirmed_at),
+                handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
+                needsHandoverApproval: Boolean(r.owner_user_id && !r.handover_confirmed_at),
+                isOwner,
                 isMine,
                 canReturn: isMine || Boolean(adminSession),
               }
@@ -1122,9 +1134,20 @@ export class DeskRoom extends DurableObject {
       const s = await this.getUserSession(request);
       if (!s) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
       const active = this.sql.exec(
-        `SELECT br.*, i.name AS item_name, i.category AS item_category, i.location AS item_location
+        `SELECT br.*, i.name AS item_name, i.category AS item_category, i.location AS item_location,
+                i.owner_user_id, i.owner_name
          FROM borrow_records br JOIN items i ON i.id = br.item_id
          WHERE br.borrower_id = ? AND br.status = 'ACTIVE' ORDER BY br.expected_return_at ASC`,
+        s.user.id
+      ).toArray();
+      const lentLoans = this.sql.exec(
+        `SELECT br.*, i.name AS item_name, i.category AS item_category, i.location AS item_location,
+                u.name AS borrower_name
+         FROM borrow_records br
+         JOIN items i ON i.id = br.item_id
+         JOIN users u ON u.id = br.borrower_id
+         WHERE i.owner_user_id = ? AND br.status = 'ACTIVE'
+         ORDER BY (CASE WHEN br.handover_confirmed_at IS NULL THEN 0 ELSE 1 END) ASC, br.borrowed_at DESC`,
         s.user.id
       ).toArray();
       const history = this.sql.exec(
@@ -1146,6 +1169,20 @@ export class DeskRoom extends DurableObject {
           itemLocation: r.item_location, borrowedAt: r.borrowed_at, expectedReturnAt: r.expected_return_at,
           estimatedFee: Number(r.estimated_fee || 0),
           isOverdue: r.expected_return_at < Date.now(), hasOutPhoto: Boolean(r.out_photo_key),
+          ownerFirstName: r.owner_name ? firstName(r.owner_name) : null,
+          handoverConfirmed: !r.owner_user_id || Boolean(r.handover_confirmed_at),
+          needsHandoverApproval: Boolean(r.owner_user_id && !r.handover_confirmed_at),
+        })),
+        lentLoans: lentLoans.map((r) => ({
+          id: r.id, itemId: r.item_id, itemName: r.item_name, itemCategory: r.item_category,
+          itemLocation: r.item_location, borrowerFirstName: firstName(r.borrower_name),
+          borrowedAt: r.borrowed_at, expectedReturnAt: r.expected_return_at,
+          estimatedFee: Number(r.estimated_fee || 0),
+          isOverdue: r.expected_return_at < Date.now(),
+          hasOutPhoto: Boolean(r.out_photo_key),
+          handoverConfirmed: Boolean(r.handover_confirmed_at),
+          handoverConfirmedAt: r.handover_confirmed_at ? Number(r.handover_confirmed_at) : null,
+          needsHandoverApproval: !r.handover_confirmed_at,
         })),
         history: history.map((r) => ({
           id: r.id, itemId: r.item_id, itemName: r.item_name, itemCategory: r.item_category,
@@ -1220,6 +1257,9 @@ export class DeskRoom extends DurableObject {
       }
       const item = this.sql.exec('SELECT * FROM items WHERE id = ?', itemId).toArray()[0];
       if (!item) return json({ error: 'Item not found.', code: 'ITEM_NOT_FOUND' }, 404);
+      if (item.owner_user_id && item.owner_user_id === s.user.id) {
+        return json({ error: 'You are the lender for this item and cannot borrow your own listing.', code: 'OWNER_CANNOT_BORROW' }, 403);
+      }
 
       if (
         item.status === 'AVAILABLE' &&
@@ -1389,6 +1429,84 @@ export class DeskRoom extends DurableObject {
       return json({ record: { id: recordId, itemId: rec.item_id, hasOutPhoto: true, outPhotoHash } });
     }
 
+    // Lender confirms handover with checkbox approval
+    const confirmHandoverMatch = pathname.match(/^\/api\/borrow\/([^/]+)\/confirm-handover$/);
+    if (method === 'POST' && confirmHandoverMatch) {
+      const u = await this.getUserSession(request);
+      const a = await this.getAdminSession(request);
+      if (!u && !a) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
+      const body = await request.json().catch(() => ({}));
+      if (!body.confirmed) {
+        return json({ error: 'Please tick the confirmation checkbox before approving handover.', code: 'CONFIRMATION_REQUIRED' }, 400);
+      }
+      const recordId = String(confirmHandoverMatch[1] || '').trim();
+      const rec = this.sql.exec(
+        `SELECT br.id, br.item_id, br.borrower_id, br.status, br.handover_confirmed_at,
+                i.name AS item_name, i.owner_user_id, u.name AS borrower_name
+         FROM borrow_records br JOIN items i ON i.id = br.item_id
+         LEFT JOIN users u ON u.id = br.borrower_id WHERE br.id = ?`,
+        recordId
+      ).toArray()[0];
+      if (!rec) return json({ error: 'Borrow request not found.', code: 'RECORD_NOT_FOUND' }, 404);
+      if (rec.status !== 'ACTIVE') return json({ error: 'This loan is no longer active.', code: 'NOT_ACTIVE' }, 409);
+      const isOwner = Boolean(u && rec.owner_user_id && rec.owner_user_id === u.user.id);
+      if (!isOwner && !a) return json({ error: 'Only the item lender can confirm this handover.', code: 'FORBIDDEN' }, 403);
+      const now = Date.now();
+      this.sql.exec(
+        `UPDATE borrow_records
+         SET handover_confirmed_at = COALESCE(handover_confirmed_at, ?),
+             handover_confirmed_by = COALESCE(handover_confirmed_by, ?)
+         WHERE id = ? AND status = 'ACTIVE'`,
+        now, u ? u.user.id : 'ADMIN', recordId
+      );
+      if (!rec.handover_confirmed_at) {
+        this.log('HANDOVER_CONFIRMED', `Lender approved handover of ${rec.item_name} to ${firstName(rec.borrower_name)}`, rec.item_id, u?.user?.id || null);
+        this.broadcast('wall:refresh', { reason: 'handover_confirmed', itemId: rec.item_id });
+      }
+      return json({
+        record: {
+          id: recordId,
+          itemId: rec.item_id,
+          handoverConfirmed: true,
+          handoverConfirmedAt: rec.handover_confirmed_at ? Number(rec.handover_confirmed_at) : now,
+        },
+      });
+    }
+
+    // Cancel unconfirmed peer borrow request
+    const cancelReqMatch = pathname.match(/^\/api\/borrow\/([^/]+)\/cancel-request$/);
+    if (method === 'POST' && cancelReqMatch) {
+      const u = await this.getUserSession(request);
+      const a = await this.getAdminSession(request);
+      if (!u && !a) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
+      const recordId = String(cancelReqMatch[1] || '').trim();
+      const rec = this.sql.exec(
+        `SELECT br.id, br.item_id, br.borrower_id, br.status, br.out_photo_key, br.handover_confirmed_at,
+                i.name AS item_name, i.owner_user_id
+         FROM borrow_records br JOIN items i ON i.id = br.item_id WHERE br.id = ?`,
+        recordId
+      ).toArray()[0];
+      if (!rec) return json({ error: 'Borrow request not found.', code: 'RECORD_NOT_FOUND' }, 404);
+      if (rec.status !== 'ACTIVE') return json({ error: 'This loan is no longer active.', code: 'NOT_ACTIVE' }, 409);
+      if (rec.handover_confirmed_at) {
+        return json({ error: 'Handover was already confirmed. Complete a normal return instead.', code: 'ALREADY_CONFIRMED' }, 409);
+      }
+      const isOwner = Boolean(u && rec.owner_user_id && rec.owner_user_id === u.user.id);
+      const isBorrower = Boolean(u && rec.borrower_id === u.user.id);
+      if (!isOwner && !isBorrower && !a) return json({ error: 'Forbidden.', code: 'FORBIDDEN' }, 403);
+      const del = this.sql.exec(
+        `DELETE FROM borrow_records WHERE id = ? AND status = 'ACTIVE' AND handover_confirmed_at IS NULL`,
+        recordId
+      );
+      if (del.rowsWritten === 0) return json({ error: 'Request state changed.', code: 'CANCEL_CONFLICT' }, 409);
+      if (rec.out_photo_key) this.sql.exec('DELETE FROM photos WHERE key = ?', rec.out_photo_key);
+      this.sql.exec("UPDATE items SET status = 'AVAILABLE', maintenance_reason = NULL, updated_at = ? WHERE id = ?", Date.now(), rec.item_id);
+      this.log('HANDOVER_CANCELLED', `${isOwner ? 'Lender' : isBorrower ? 'Borrower' : 'Admin'} cancelled unconfirmed request for ${rec.item_name}`, rec.item_id, u?.user?.id || rec.borrower_id);
+      await this.scheduleNextAlarm();
+      this.broadcast('wall:refresh', { reason: 'handover_cancelled', itemId: rec.item_id });
+      return json({ ok: true, itemId: rec.item_id, status: 'AVAILABLE' });
+    }
+
     // Escalate-Only Return with real Cloudflare edge Colo + cf-ray signed into SHA-256 receipt
     if (method === 'POST' && pathname === '/api/return') {
       const u = await this.getUserSession(request);
@@ -1521,9 +1639,15 @@ export class DeskRoom extends DurableObject {
       const u = await this.getUserSession(request);
       const a = await this.getAdminSession(request);
       if (!u && !a) return json({ error: 'Sign in required.', code: 'UNAUTHENTICATED' }, 401);
-      const rec = this.sql.exec('SELECT borrower_id, out_photo_key, in_photo_key FROM borrow_records WHERE id = ?', recordId).toArray()[0];
+      const rec = this.sql.exec(
+        `SELECT br.borrower_id, br.out_photo_key, br.in_photo_key, i.owner_user_id
+         FROM borrow_records br JOIN items i ON i.id = br.item_id WHERE br.id = ?`,
+        recordId
+      ).toArray()[0];
       if (!rec) return json({ error: 'Not found.', code: 'NOT_FOUND' }, 404);
-      if (!a && (!u || u.user.id !== rec.borrower_id)) return json({ error: 'Forbidden.', code: 'FORBIDDEN' }, 403);
+      const isBorrower = Boolean(u && u.user.id === rec.borrower_id);
+      const isItemOwner = Boolean(u && rec.owner_user_id && u.user.id === rec.owner_user_id);
+      if (!a && !isBorrower && !isItemOwner) return json({ error: 'Forbidden.', code: 'FORBIDDEN' }, 403);
       const key = kind === 'out' ? rec.out_photo_key : rec.in_photo_key;
       if (!key) return json({ error: 'No photo.', code: 'NOT_FOUND' }, 404);
       const p = this.sql.exec('SELECT content_type, data FROM photos WHERE key = ?', key).toArray()[0];

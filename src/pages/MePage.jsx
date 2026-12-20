@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, Copy, Download, ExternalLink, LogOut, Loader2, Plus, QrCode, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Clock, Copy, Download, ExternalLink, LogOut, Loader2, Plus, QrCode, X } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
 import { LumenButton } from '../components/LumenButton.jsx';
 import { EvidenceCompare } from '../components/EvidenceCompare.jsx';
+import { SecurePhoto } from '../components/SecurePhoto.jsx';
 import { apiFetch } from '../lib/api.js';
+import { subscribeLiveEvents } from '../lib/live.js';
 import { conditionLabel, formatDateTime, formatPriceLabel, formatRelative, statusLabel } from '../lib/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -15,6 +17,9 @@ export function MePage() {
   const [loading, setLoading] = useState(false);
   const [qrItem, setQrItem] = useState(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [tickedIds, setTickedIds] = useState({});
+  const [actionBusyId, setActionBusyId] = useState(null);
+  const [lenderError, setLenderError] = useState('');
 
   // Login form state
   const [studentId, setStudentId] = useState('');
@@ -24,25 +29,68 @@ export function MePage() {
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
-  useEffect(() => {
+  const loadMe = useCallback(() => {
     if (!user) {
       setData(null);
+      return undefined;
+    }
+    setLoading(true);
+    return apiFetch('/api/me', { auth: 'user' })
+      .then((res) => setData(res))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [user]);
+
+  useEffect(() => {
+    loadMe();
+    if (!user) return undefined;
+    const unsubscribe = subscribeLiveEvents({
+      onEvent: (type) => {
+        if (type === 'wall:refresh' || type === 'overdue') {
+          loadMe();
+        }
+      },
+    });
+    return () => unsubscribe();
+  }, [user, loadMe]);
+
+  const handleConfirmHandover = async (loanId) => {
+    if (!tickedIds[loanId]) {
+      setLenderError('Please tick the confirmation box before approving.');
       return;
     }
-    let active = true;
-    setLoading(true);
-    apiFetch('/api/me', { auth: 'user' })
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoading(false);
+    setLenderError('');
+    setActionBusyId(`confirm-${loanId}`);
+    try {
+      await apiFetch(`/api/borrow/${encodeURIComponent(loanId)}/confirm-handover`, {
+        method: 'POST',
+        auth: 'user',
+        body: { confirmed: true },
       });
-    return () => {
-      active = false;
-    };
-  }, [user]);
+      setTickedIds((prev) => ({ ...prev, [loanId]: false }));
+      await loadMe();
+    } catch (err) {
+      setLenderError(err.message);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleCancelRequest = async (loanId) => {
+    setLenderError('');
+    setActionBusyId(`cancel-${loanId}`);
+    try {
+      await apiFetch(`/api/borrow/${encodeURIComponent(loanId)}/cancel-request`, {
+        method: 'POST',
+        auth: 'user',
+      });
+      await loadMe();
+    } catch (err) {
+      setLenderError(err.message);
+    } finally {
+      setActionBusyId(null);
+    }
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -161,6 +209,114 @@ export function MePage() {
           </div>
         </div>
 
+        {/* Lender handover approvals & active lent items */}
+        {data?.lentLoans?.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="text-xl font-bold text-[#0F172A]">
+              Handover approvals &amp; lent items ({data.lentLoans.length})
+            </h2>
+            {lenderError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+                {lenderError}
+              </div>
+            )}
+            <div className="space-y-4">
+              {data.lentLoans.map((loan) => (
+                <div
+                  key={loan.id}
+                  className={`bg-white rounded-xl p-5 space-y-4 border ${
+                    loan.needsHandoverApproval ? 'border-2 border-amber-300' : 'border-emerald-200'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className={`text-xs font-semibold uppercase tracking-wider ${
+                        loan.needsHandoverApproval ? 'text-amber-800' : 'text-emerald-800'
+                      }`}>
+                        {loan.needsHandoverApproval ? 'Approval required — tick to confirm handover' : 'Handover confirmed'}
+                      </p>
+                      <h3 className="text-base font-bold text-[#0F172A] mt-0.5">
+                        {loan.itemName} <span className="font-mono text-xs text-[#64748B]">({loan.itemId})</span>
+                      </h3>
+                      <p className="text-xs text-[#475569] mt-0.5">
+                        Borrower: <strong className="text-[#0F172A]">{loan.borrowerFirstName}</strong> · Due {formatDateTime(loan.expectedReturnAt)}
+                        {loan.estimatedFee > 0 ? ` · Est. ₹${loan.estimatedFee}` : ''}
+                      </p>
+                    </div>
+                    <Link
+                      to={`/item/${loan.itemId}`}
+                      className="text-xs font-semibold text-[#0F172A] underline underline-offset-4"
+                    >
+                      Open item
+                    </Link>
+                  </div>
+
+                  {loan.hasOutPhoto && (
+                    <SecurePhoto
+                      recordId={loan.id}
+                      kind="out"
+                      auth="user"
+                      label="Borrower pickup condition photo"
+                      className="w-full max-w-md max-h-60 object-cover rounded-xl"
+                    />
+                  )}
+
+                  {loan.needsHandoverApproval ? (
+                    <div className="space-y-3">
+                      {!loan.hasOutPhoto && (
+                        <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                          Waiting for {loan.borrowerFirstName}&apos;s pickup photo (you can still tick to confirm once you hand it over).
+                        </p>
+                      )}
+                      <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(tickedIds[loan.id])}
+                          onChange={(e) =>
+                            setTickedIds((prev) => ({ ...prev, [loan.id]: e.target.checked }))
+                          }
+                          className="mt-0.5 h-5 w-5 accent-[#059669] shrink-0"
+                        />
+                        <span className="text-sm font-medium text-[#0F172A]">
+                          I confirm I handed this item over to <strong>{loan.borrowerFirstName}</strong>.
+                        </span>
+                      </label>
+                      <div className="flex flex-wrap gap-2.5">
+                        <LumenButton
+                          type="button"
+                          compact
+                          disabled={!tickedIds[loan.id] || actionBusyId === `confirm-${loan.id}`}
+                          onClick={() => handleConfirmHandover(loan.id)}
+                        >
+                          {actionBusyId === `confirm-${loan.id}` ? (
+                            <Loader2 size={15} className="animate-spin" />
+                          ) : (
+                            <CheckCircle2 size={15} />
+                          )}
+                          <span>Approve &amp; confirm handover</span>
+                        </LumenButton>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === `cancel-${loan.id}`}
+                          onClick={() => handleCancelRequest(loan.id)}
+                          className="min-h-[40px] px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+                        >
+                          {actionBusyId === `cancel-${loan.id}` ? 'Cancelling…' : 'Reject / cancel'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 size={15} />
+                      <span>Approved — out with {loan.borrowerFirstName}</span>
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Active loans */}
         <section>
           <h2 className="text-xl font-bold text-[#0F172A] mb-4">Active loans</h2>
@@ -198,9 +354,18 @@ export function MePage() {
                       Due {formatDateTime(loan.expectedReturnAt)} ({formatRelative(loan.expectedReturnAt)})
                       {loan.estimatedFee > 0 ? ` · ₹${loan.estimatedFee} est.` : ''}
                     </p>
+                    {loan.needsHandoverApproval && (
+                      <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-800">
+                        <Clock size={12} />
+                        <span>Waiting for {loan.ownerFirstName || 'lender'} to confirm handover</span>
+                      </p>
+                    )}
+                    {!loan.hasOutPhoto && (
+                      <p className="mt-0.5 text-xs text-[#64748B]">Pickup photo pending</p>
+                    )}
                   </div>
                   <span className="min-h-[40px] px-4 rounded-xl bg-[#059669] hover:bg-[#047857] text-white shadow-sm shadow-emerald-600/20 text-xs font-semibold flex items-center shrink-0">
-                    Return
+                    {loan.needsHandoverApproval ? 'Open' : 'Return'}
                   </span>
                 </Link>
               ))}

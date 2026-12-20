@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Copy, Download, ExternalLink, Loader2, Plus, QrCode } from 'lucide-react';
 import { Layout } from '../components/Layout.jsx';
@@ -68,7 +68,7 @@ function InlineStudentSignIn() {
           <input
             type="text"
             required
-            placeholder="e.g. Rohan Das"
+            placeholder="Your full name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
@@ -128,15 +128,13 @@ export function RegisterItemPage() {
   const [created, setCreated] = useState(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  useEffect(() => {
-    if (user?.name && !ownerName) {
-      setOwnerName(user.name);
-    }
-  }, [user, ownerName]);
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (ownerName.trim().length < 2) {
+      setError('Enter the lender’s full name.');
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = {
@@ -144,7 +142,7 @@ export function RegisterItemPage() {
         category: category.trim(),
         location: location.trim(),
         pricingMode,
-        ownerName: (ownerName || user?.name || '').trim(),
+        ownerName: ownerName.trim(),
         ownerEmail: ownerEmail.trim(),
         ownerPhone: ownerPhone.trim(),
         ...(customCode.trim() ? { id: customCode.trim() } : {}),
@@ -459,6 +457,7 @@ export function RegisterItemPage() {
                   required
                   minLength={2}
                   maxLength={80}
+                  placeholder="Enter lender's full name"
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
                   className="w-full min-h-[48px] px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm focus:outline-none focus:ring-2 focus:ring-[#059669]"
